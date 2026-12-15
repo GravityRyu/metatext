@@ -17,14 +17,7 @@ public final class MastodonAPIClient: HTTPClient {
     public override func dataTaskPublisher<T: DecodableTarget>(
         _ target: T, progress: Progress? = nil) -> AnyPublisher<(data: Data, response: HTTPURLResponse), Error> {
         super.dataTaskPublisher(target, progress: progress)
-            .mapError { [weak self] error -> Error in
-                if case let HTTPError.invalidStatusCode(data, _) = error,
-                   let apiError = try? self?.decoder.decode(APIError.self, from: data) {
-                    return apiError
-                }
-
-                return error
-            }
+            .mapError { [weak self] in self?.apiError(for: $0) ?? $0 }
             .eraseToAnyPublisher()
     }
 }
@@ -34,6 +27,20 @@ extension MastodonAPIClient {
         dataTaskPublisher(target(endpoint: endpoint), progress: progress)
             .map(\.data)
             .decode(type: E.ResultType.self, decoder: decoder)
+            .eraseToAnyPublisher()
+    }
+
+    public func requestTrendingTags() -> AnyPublisher<[Tag], Error> {
+        super.dataTaskPublisher(target(endpoint: TagsEndpoint.trends))
+            .catch { error -> AnyPublisher<(data: Data, response: HTTPURLResponse), Error> in
+                guard case let HTTPError.invalidStatusCode(_, response) = error, response.statusCode == 404 else {
+                    return Fail(error: error).eraseToAnyPublisher()
+                }
+                return self.dataTaskPublisher(self.target(endpoint: TagsEndpoint.legacyTrends))
+            }
+            .mapError { [weak self] in self?.apiError(for: $0) ?? $0 }
+            .map(\.data)
+            .decode(type: [Tag].self, decoder: decoder)
             .eraseToAnyPublisher()
     }
 
@@ -79,6 +86,14 @@ private extension MastodonAPIClient {
     // swiftlint:disable force_try
     static let linkDataDetector = try! NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
     // swiftlint:enable force_try
+
+    func apiError(for error: Error) -> Error {
+        if case let HTTPError.invalidStatusCode(data, _) = error,
+           let apiError = try? decoder.decode(APIError.self, from: data) {
+            return apiError
+        }
+        return error
+    }
 
     func target<E: Endpoint>(endpoint: E) -> MastodonAPITarget<E> {
         MastodonAPITarget(baseURL: instanceURL, endpoint: endpoint, accessToken: accessToken)

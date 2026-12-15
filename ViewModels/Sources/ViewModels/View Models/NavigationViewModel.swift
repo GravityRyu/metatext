@@ -106,20 +106,12 @@ public extension NavigationViewModel {
         navigationsSubject.send(.profile(identityContext.service.navigationService.profileService(id: id)))
     }
 
-    func navigateToEditProfile(instanceURI: String) {
-        guard let editProfileURL = editProfileURL(instanceURI: instanceURI) else { return }
-
-        AuthenticatedWebViewService(environment: environment).authenticatedWebViewPublisher(url: editProfileURL)
-            .sink { _ in } receiveValue: { _ in }
-            .store(in: &cancellables)
+    func navigateToEditProfile(presentationAnchor: WebAuthPresentationAnchor) {
+        navigateToSettings(.profile, presentationAnchor: presentationAnchor)
     }
 
-    func navigateToAccountSettings(instanceURI: String) {
-        guard let accountSettingsURL = accountSettingsURL(instanceURI: instanceURI) else { return }
-
-        AuthenticatedWebViewService(environment: environment).authenticatedWebViewPublisher(url: accountSettingsURL)
-            .sink { _ in } receiveValue: { _ in }
-            .store(in: &cancellables)
+    func navigateToAccountSettings(presentationAnchor: WebAuthPresentationAnchor) {
+        navigateToSettings(.account, presentationAnchor: presentationAnchor)
     }
 
     func navigate(timeline: Timeline) {
@@ -223,19 +215,12 @@ public extension NavigationViewModel {
 }
 
 private extension NavigationViewModel {
-    func accountSettingsURL(instanceURI: String) -> URL? {
-        if instanceURI.hasPrefix("https://") {
-            return URL(string: "\(instanceURI)/auth/edit")
-        } else {
-            return URL(string: "https://\(instanceURI)/auth/edit")
-        }
-    }
-
-    func editProfileURL(instanceURI: String) -> URL? {
-        if instanceURI.hasPrefix("https://") {
-            return URL(string: "\(instanceURI)/settings/profile")
-        } else {
-            return URL(string: "https://\(instanceURI)/settings/profile")
-        }
+    func navigateToSettings(_ page: AuthenticatedWebViewService.SettingsPage,
+                            presentationAnchor: WebAuthPresentationAnchor) {
+        AuthenticatedWebViewService(environment: environment)
+            .settingsPublisher(instanceURL: identityContext.identity.url, page: page,
+                               presentationAnchor: presentationAnchor)
+            .sink { _ in } receiveValue: { _ in }
+            .store(in: &cancellables)
     }
 }

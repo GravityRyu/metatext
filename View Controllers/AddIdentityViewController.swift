@@ -22,15 +22,15 @@ final class AddIdentityViewController: UIViewController {
     private let instanceTitleLabel = UILabel()
     private let instanceURLLabel = UILabel()
     private let buttonsStackView = UIStackView()
-    private let logInButton = CapsuleButton()
+    private let logInButton = UIButton.prominentCapsule()
     private let activityIndicator = UIActivityIndicatorView(style: .large)
-    private let joinButton = CapsuleButton()
-    private let browseButton = CapsuleButton()
+    private let joinButton = UIButton.prominentCapsule()
+    private let browseButton = UIButton.prominentCapsule()
     private let whatIsMastodonBackgroundView = UIView()
     private let whatIsMastodonStackView = UIStackView()
     private let whatIsMastodonLabel = UILabel()
     private let whatIsMastodonVideoView: WKWebView
-    private let getStartedButton = CapsuleButton()
+    private let getStartedButton = UIButton.prominentCapsule()
     private var cancellables = Set<AnyCancellable>()
 
     init(viewModel: AddIdentityViewModel, rootViewModel: RootViewModel, displayWelcome: Bool) {
@@ -130,8 +130,9 @@ private extension AddIdentityViewController {
         logInButton.setTitle(NSLocalizedString("add-identity.log-in", comment: ""), for: .normal)
         logInButton.addAction(
             UIAction { [weak self] _ in
-                self?.urlTextField.resignFirstResponder()
-                self?.viewModel.logInTapped()
+                guard let self = self else { return }
+                self.urlTextField.resignFirstResponder()
+                self.viewModel.logInTapped(presentationAnchor: self.viewIfLoaded?.window)
             },
             for: .touchUpInside)
 

@@ -58,18 +58,14 @@ final class AccountHeaderView: UIView {
                     followsYouLabel.isHidden = !relationship.followedBy
                     mutedLabel.isHidden = !relationship.muting
                     blockedLabel.isHidden = !relationship.blocking
-                    followButton.setTitle(
-                        NSLocalizedString(
-                            accountViewModel.isLocked ? "account.request" : "account.follow",
-                            comment: ""),
-                        for: .normal)
+                    followButton.configuration?.title = NSLocalizedString(
+                        accountViewModel.isLocked ? "account.request" : "account.follow",
+                        comment: "")
                     followButton.isHidden = relationship.following || relationship.requested
                     unfollowButton.isHidden = !(relationship.following || relationship.requested)
-                    unfollowButton.setTitle(
-                        NSLocalizedString(
-                            relationship.requested ? "account.request.cancel" : "account.following",
-                            comment: ""),
-                        for: .normal)
+                    unfollowButton.configuration?.title = NSLocalizedString(
+                        relationship.requested ? "account.request.cancel" : "account.following",
+                        comment: "")
 
                     if relationship.following, let notifying = relationship.notifying {
                         if notifying {
@@ -150,7 +146,9 @@ final class AccountHeaderView: UIView {
                         emojis: [],
                         identityContext: viewModel.identityContext)
 
-                    fieldView.valueTextView.delegate = self
+                    fieldView.valueTextView.onLinkSelected = { [weak self] url in
+                        self?.viewModel.accountViewModel?.urlSelected(url)
+                    }
 
                     fieldsStackView.addArrangedSubview(fieldView)
                 }
@@ -163,7 +161,9 @@ final class AccountHeaderView: UIView {
                         emojis: accountViewModel.emojis,
                         identityContext: viewModel.identityContext)
 
-                    fieldView.valueTextView.delegate = self
+                    fieldView.valueTextView.onLinkSelected = { [weak self] url in
+                        self?.viewModel.accountViewModel?.urlSelected(url)
+                    }
 
                     fieldsStackView.addArrangedSubview(fieldView)
                 }
@@ -213,39 +213,11 @@ final class AccountHeaderView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    override func layoutSubviews() {
-        super.layoutSubviews()
+    override func tintColorDidChange() {
+        super.tintColorDidChange()
 
-        if let pointSize = followingButton.titleLabel?.font.pointSize {
-            relationshipButtonsStackView.heightAnchor
-                .constraint(equalToConstant: pointSize + .defaultSpacing * 2).isActive = true
-        }
-
-        for button in [followButton, unfollowButton] {
-            let inset = (button.bounds.height - (button.titleLabel?.bounds.height ?? 0))
-
-            button.contentEdgeInsets = .init(top: 0, left: inset, bottom: 0, right: inset)
-        }
-
-        for button in [directMessageButton, followButton, unfollowButton, notifyButton, unnotifyButton] {
-            button.layer.cornerRadius = button.bounds.height / 2
-        }
-    }
-}
-
-extension AccountHeaderView: UITextViewDelegate {
-    func textView(
-        _ textView: UITextView,
-        shouldInteractWith URL: URL,
-        in characterRange: NSRange,
-        interaction: UITextItemInteraction) -> Bool {
-        switch interaction {
-        case .invokeDefaultAction:
-            viewModel.accountViewModel?.urlSelected(URL)
-            return false
-        case .preview: return false
-        case .presentActions: return false
-        @unknown default: return false
+        for button in [directMessageButton, followButton, unfollowButton, unnotifyButton] {
+            button.configuration?.baseForegroundColor = tintColor
         }
     }
 }
@@ -304,65 +276,73 @@ private extension AccountHeaderView {
 
         addSubview(relationshipButtonsStackView)
         relationshipButtonsStackView.translatesAutoresizingMaskIntoConstraints = false
-        relationshipButtonsStackView.spacing = .defaultSpacing
+        relationshipButtonsStackView.spacing = .compactSpacing
+        relationshipButtonsStackView.alignment = .center
         relationshipButtonsStackView.addArrangedSubview(UIView())
 
         for button in [directMessageButton, notifyButton, unnotifyButton, followButton, unfollowButton] {
             relationshipButtonsStackView.addArrangedSubview(button)
-            button.titleLabel?.font = .preferredFont(forTextStyle: .headline)
+            var configuration = UIButton.Configuration.filled()
+            configuration.cornerStyle = .capsule
+            configuration.baseBackgroundColor = .secondarySystemBackground
+            configuration.baseForegroundColor = tintColor
+            configuration.contentInsets = .init(
+                top: .compactSpacing,
+                leading: .defaultSpacing,
+                bottom: .compactSpacing,
+                trailing: .defaultSpacing)
+            configuration.imagePadding = .compactSpacing
+            configuration.titleLineBreakMode = .byWordWrapping
+            configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+                var attributes = attributes
+                attributes.font = .preferredFont(forTextStyle: .headline)
+                return attributes
+            }
+            button.configuration = configuration
             button.titleLabel?.adjustsFontForContentSizeCategory = true
-            button.backgroundColor = .secondarySystemBackground
+            let minimumHeight = button.heightAnchor.constraint(greaterThanOrEqualToConstant: .minimumButtonDimension)
+            minimumHeight.priority = .justBelowMax
+            minimumHeight.isActive = true
         }
 
-        directMessageButton.setImage(
-            UIImage(
-                systemName: "envelope",
-                withConfiguration: UIImage.SymbolConfiguration(scale: .small)),
-            for: .normal)
+        directMessageButton.configuration?.image = UIImage(
+            systemName: "envelope",
+            withConfiguration: UIImage.SymbolConfiguration(scale: .small))
         directMessageButton.accessibilityLabel = NSLocalizedString("account.direct-message", comment: "")
         directMessageButton.addAction(
             UIAction { [weak self] _ in self?.viewModel.sendDirectMessage() },
             for: .touchUpInside)
 
-        followButton.setImage(
-            UIImage(
-                systemName: "person.badge.plus",
-                withConfiguration: UIImage.SymbolConfiguration(scale: .small)),
-            for: .normal)
+        followButton.configuration?.image = UIImage(
+            systemName: "person.badge.plus",
+            withConfiguration: UIImage.SymbolConfiguration(scale: .small))
         followButton.isHidden = true
-        followButton.titleLabel?.adjustsFontSizeToFitWidth = true
         followButton.addAction(
             UIAction { [weak self] _ in self?.viewModel.accountViewModel?.follow() },
             for: .touchUpInside)
 
-        unfollowButton.setImage(
-            UIImage(
-                systemName: "checkmark",
-                withConfiguration: UIImage.SymbolConfiguration(scale: .small)),
-            for: .normal)
-        unfollowButton.setTitle(NSLocalizedString("account.following", comment: ""), for: .normal)
+        unfollowButton.configuration?.image = UIImage(
+            systemName: "checkmark",
+            withConfiguration: UIImage.SymbolConfiguration(scale: .small))
+        unfollowButton.configuration?.title = NSLocalizedString("account.following", comment: "")
         unfollowButton.isHidden = true
-        unfollowButton.titleLabel?.adjustsFontSizeToFitWidth = true
         unfollowButton.addAction(
             UIAction { [weak self] _ in self?.viewModel.accountViewModel?.confirmUnfollow() },
             for: .touchUpInside)
 
-        notifyButton.setImage(
-            UIImage(systemName: "bell",
-                    withConfiguration: UIImage.SymbolConfiguration(scale: .medium)),
-            for: .normal)
-        notifyButton.imageView?.contentMode = .scaleAspectFit
+        notifyButton.configuration?.image = UIImage(
+            systemName: "bell",
+            withConfiguration: UIImage.SymbolConfiguration(scale: .medium))
         notifyButton.accessibilityLabel = NSLocalizedString("account.notify", comment: "")
-        notifyButton.tintColor = .secondaryLabel
+        notifyButton.configuration?.baseForegroundColor = .secondaryLabel
         notifyButton.isHidden = true
         notifyButton.addAction(
             UIAction { [weak self] _ in self?.viewModel.accountViewModel?.notify() },
             for: .touchUpInside)
 
-        unnotifyButton.setImage(
-            UIImage(systemName: "bell.fill",
-                    withConfiguration: UIImage.SymbolConfiguration(scale: .medium)),
-            for: .normal)
+        unnotifyButton.configuration?.image = UIImage(
+            systemName: "bell.fill",
+            withConfiguration: UIImage.SymbolConfiguration(scale: .medium))
         unnotifyButton.accessibilityLabel = NSLocalizedString("account.unnotify", comment: "")
         unnotifyButton.isHidden = true
         unnotifyButton.addAction(
@@ -451,7 +431,9 @@ private extension AccountHeaderView {
         fieldsStackView.isHidden = true
 
         baseStackView.addArrangedSubview(noteTextView)
-        noteTextView.delegate = self
+        noteTextView.onLinkSelected = { [weak self] url in
+            self?.viewModel.accountViewModel?.urlSelected(url)
+        }
 
         baseStackView.addArrangedSubview(followStackView)
         followStackView.distribution = .fillEqually
@@ -496,6 +478,18 @@ private extension AccountHeaderView {
 
         headerImageAspectRatioConstraint.priority = .justBelowMax
 
+        let preferredBaseTop = baseStackView.topAnchor.constraint(
+            equalTo: avatarBackgroundView.bottomAnchor,
+            constant: .defaultSpacing)
+        preferredBaseTop.priority = .defaultLow
+        preferredBaseTop.isActive = true
+
+        for button in [directMessageButton, notifyButton, unnotifyButton] {
+            let width = button.widthAnchor.constraint(equalTo: button.heightAnchor)
+            width.priority = .defaultHigh
+            width.isActive = true
+        }
+
         NSLayoutConstraint.activate([
             headerImageAspectRatioConstraint,
             headerImageView.topAnchor.constraint(equalTo: topAnchor),
@@ -526,10 +520,12 @@ private extension AccountHeaderView {
                 equalTo: headerImageView.bottomAnchor,
                 constant: .defaultSpacing),
             relationshipButtonsStackView.trailingAnchor.constraint(equalTo: readableContentGuide.trailingAnchor),
-            directMessageButton.widthAnchor.constraint(equalTo: directMessageButton.heightAnchor),
-            notifyButton.widthAnchor.constraint(equalTo: notifyButton.heightAnchor),
-            unnotifyButton.widthAnchor.constraint(equalTo: unnotifyButton.heightAnchor),
-            baseStackView.topAnchor.constraint(equalTo: avatarBackgroundView.bottomAnchor, constant: .defaultSpacing),
+            baseStackView.topAnchor.constraint(
+                greaterThanOrEqualTo: avatarBackgroundView.bottomAnchor,
+                constant: .defaultSpacing),
+            baseStackView.topAnchor.constraint(
+                greaterThanOrEqualTo: relationshipButtonsStackView.bottomAnchor,
+                constant: .compactSpacing),
             baseStackView.leadingAnchor.constraint(equalTo: readableContentGuide.leadingAnchor),
             baseStackView.trailingAnchor.constraint(equalTo: readableContentGuide.trailingAnchor),
             baseStackView.bottomAnchor.constraint(equalTo: readableContentGuide.bottomAnchor)

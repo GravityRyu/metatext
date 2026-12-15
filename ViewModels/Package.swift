@@ -5,7 +5,7 @@ import PackageDescription
 let package = Package(
     name: "ViewModels",
     platforms: [
-        .iOS(.v14),
+        .iOS("27.0"),
         .macOS(.v11)
     ],
     products: [
@@ -18,7 +18,7 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/groue/CombineExpectations.git", .upToNextMajor(from: "0.7.0")),
-        .package(path: "ServiceLayer")
+        .package(path: "../ServiceLayer")
     ],
     targets: [
         .target(

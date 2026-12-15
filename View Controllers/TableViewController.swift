@@ -15,14 +15,27 @@ class TableViewController: UITableViewController {
     private let rootViewModel: RootViewModel?
     private let loadingTableFooterView = LoadingTableFooterView()
     private let webfingerIndicatorView = WebfingerIndicatorView()
-    private let newItemsView = NewItemsView()
+    private let newItemsButton: UIButton = {
+        var configuration = UIButton.Configuration.glass()
+        configuration.cornerStyle = .capsule
+        configuration.image = UIImage(systemName: "arrow.up")
+        configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(textStyle: .headline,
+                                                                                          scale: .medium)
+        configuration.imagePadding = .defaultSpacing
+        configuration.titleLineBreakMode = .byWordWrapping
+
+        let button = UIButton(configuration: configuration)
+        button.titleLabel?.adjustsFontForContentSizeCategory = true
+
+        return button
+    }()
     @Published private var loading = false
     private var visibleLoadMoreViews = Set<LoadMoreView>()
     private var cancellables = Set<AnyCancellable>()
     private var cellHeightCaches = [CGFloat: [CollectionItem: CGFloat]]()
     private var shouldKeepPlayingVideoAfterDismissal = false
-    private var newItemsViewHiddenConstraint: NSLayoutConstraint?
-    private var newItemsViewVisibleConstraint: NSLayoutConstraint?
+    private var newItemsButtonHiddenConstraint: NSLayoutConstraint?
+    private var newItemsButtonVisibleConstraint: NSLayoutConstraint?
     private var isPastInitialAppearance = false
     private let insetBottom: Bool
     private weak var parentNavigationController: UINavigationController?
@@ -70,27 +83,31 @@ class TableViewController: UITableViewController {
         view.addSubview(webfingerIndicatorView)
         webfingerIndicatorView.translatesAutoresizingMaskIntoConstraints = false
 
-        view.addSubview(newItemsView)
-        newItemsView.translatesAutoresizingMaskIntoConstraints = false
-        newItemsView.alpha = 0
+        view.addSubview(newItemsButton)
+        newItemsButton.translatesAutoresizingMaskIntoConstraints = false
+        newItemsButton.alpha = 0
 
-        newItemsViewHiddenConstraint = newItemsView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
-        newItemsViewHiddenConstraint?.isActive = true
-        newItemsViewVisibleConstraint = newItemsView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor,
+        newItemsButtonHiddenConstraint = newItemsButton.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
+        newItemsButtonHiddenConstraint?.isActive = true
+        newItemsButtonVisibleConstraint = newItemsButton.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor,
                                                                           constant: .defaultSpacing)
 
         NSLayoutConstraint.activate([
             webfingerIndicatorView.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
             webfingerIndicatorView.centerYAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerYAnchor),
-            newItemsView.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor)
+            newItemsButton.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
+            newItemsButton.widthAnchor.constraint(
+                lessThanOrEqualTo: view.safeAreaLayoutGuide.widthAnchor,
+                constant: -.defaultSpacing * 2),
+            newItemsButton.heightAnchor.constraint(greaterThanOrEqualToConstant: .minimumButtonDimension)
         ])
 
-        newItemsView.button.addAction(UIAction { [weak self] _ in
+        newItemsButton.addAction(UIAction { [weak self] _ in
             self?.newItemsTapped()
             self?.hideNewItemsView()
         },
         for: .touchUpInside)
-        newItemsView.button.accessibilityCustomActions = [
+        newItemsButton.accessibilityCustomActions = [
             UIAccessibilityCustomAction(name: NSLocalizedString("dismiss", comment: "")) { [weak self] _ in
                 self?.hideNewItemsView()
                 return true
@@ -448,7 +465,7 @@ private extension TableViewController {
             .handleEvents(receiveOutput: { [weak self] _ in
                 guard let self = self else { return }
 
-                if (self.newItemsView.layer.animationKeys() ?? []).isEmpty, self.newItemsView.alpha > 0 {
+                if (self.newItemsButton.layer.animationKeys() ?? []).isEmpty, self.newItemsButton.alpha > 0 {
                     self.hideNewItemsView()
                 }
             })
@@ -848,26 +865,26 @@ private extension TableViewController {
         case .status:
             switch viewModel.identityContext.appPreferences.statusWord {
             case .toot:
-                newItemsView.title = NSLocalizedString("status.new-items.toot", comment: "")
+                newItemsButton.configuration?.title = NSLocalizedString("status.new-items.toot", comment: "")
             case .post:
-                newItemsView.title = NSLocalizedString("status.new-items.post", comment: "")
+                newItemsButton.configuration?.title = NSLocalizedString("status.new-items.post", comment: "")
             }
         case .notification:
-            newItemsView.title = NSLocalizedString("notification.new-items", comment: "")
+            newItemsButton.configuration?.title = NSLocalizedString("notification.new-items", comment: "")
         default:
             return
         }
 
-        newItemsView.layoutIfNeeded()
+        newItemsButton.layoutIfNeeded()
 
         UIView.animate(withDuration: .zeroIfReduceMotion(.defaultAnimationDuration),
                        delay: 0,
                        usingSpringWithDamping: 0.5,
                        initialSpringVelocity: 5,
                        options: .curveEaseInOut) {
-            self.newItemsView.alpha = 1
-            self.newItemsViewHiddenConstraint?.isActive = false
-            self.newItemsViewVisibleConstraint?.isActive = true
+            self.newItemsButton.alpha = 1
+            self.newItemsButtonHiddenConstraint?.isActive = false
+            self.newItemsButtonVisibleConstraint?.isActive = true
             self.view.layoutIfNeeded()
         } completion: { _ in
             self.reloadVisibleItems()
@@ -876,9 +893,9 @@ private extension TableViewController {
 
     func hideNewItemsView() {
         UIView.animate(withDuration: .zeroIfReduceMotion(.defaultAnimationDuration)) {
-            self.newItemsView.alpha = 0
-            self.newItemsViewVisibleConstraint?.isActive = false
-            self.newItemsViewHiddenConstraint?.isActive = true
+            self.newItemsButton.alpha = 0
+            self.newItemsButtonVisibleConstraint?.isActive = false
+            self.newItemsButtonHiddenConstraint?.isActive = true
             self.view.layoutIfNeeded()
         } completion: { _ in
             self.reloadVisibleItems()

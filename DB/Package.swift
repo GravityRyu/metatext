@@ -5,7 +5,7 @@ import PackageDescription
 let package = Package(
     name: "DB",
     platforms: [
-        .iOS(.v14),
+        .iOS("27.0"),
         .macOS(.v11)
     ],
     products: [
@@ -14,9 +14,9 @@ let package = Package(
             targets: ["DB"])
     ],
     dependencies: [
-        .package(name: "GRDB", url: "https://github.com/metabolist/GRDB.swift.git", .revision("a6ff285")),
-        .package(path: "Mastodon"),
-        .package(path: "Secrets")
+        .package(name: "GRDB", url: "https://github.com/feditext/GRDB.swift.git", .revision("3ceeed29f951c3b285c1599d91c92748c24a221c")),
+        .package(path: "../Mastodon"),
+        .package(path: "../Secrets")
     ],
     targets: [
         .target(

@@ -36,7 +36,7 @@ import PreviewViewModels
 
 struct AddAccountView_Previews: PreviewProvider {
     static var previews: some View {
-        NavigationView {
+        NavigationStack {
             AddIdentityView(viewModelClosure: { RootViewModel.preview.addIdentityViewModel() }, displayWelcome: false)
                 .navigationBarTitleDisplayMode(.inline)
                 .environmentObject(RootViewModel.preview)

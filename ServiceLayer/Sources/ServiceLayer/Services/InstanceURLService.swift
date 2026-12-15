@@ -27,17 +27,16 @@ public extension InstanceURLService {
             return .failure(URLError(.badURL))
         }
 
-        let url: URL
-
-        if text.hasPrefix(Self.httpsPrefix), let prefixedURL = URL(string: text) {
-            url = prefixedURL
-        } else if let unprefixedURL = URL(string: Self.httpsPrefix.appending(text)) {
-            url = unprefixedURL
-        } else {
+        // A numeric port can follow a bare hostname, even when the hostname looks like a URL scheme.
+        let schemePattern = "^[A-Za-z][A-Za-z0-9+.-]*:(?![0-9]+(?:[/?#]|$))"
+        let hasScheme = text.range(of: schemePattern, options: .regularExpression) != nil
+        let address = hasScheme ? text : Self.httpsPrefix + text
+        guard let url = URL(string: address), url.scheme?.lowercased() == "https",
+              let host = url.host, !host.isEmpty else {
             return .failure(URLError(.badURL))
         }
 
-        if isFiltered(url: url) {
+        if isFiltered(host: host) {
             return .failure(InstanceURLError.instanceNotSupported)
         }
 
@@ -104,9 +103,7 @@ private extension InstanceURLService {
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 16, 0, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0
         ]))
 
-    private func isFiltered(url: URL) -> Bool {
-        guard let host = url.host else { return true }
-
+    private func isFiltered(host: String) -> Bool {
         let allHostComponents = host.components(separatedBy: ".")
         var hostComponents = [String]()
 

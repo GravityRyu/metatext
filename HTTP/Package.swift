@@ -5,7 +5,7 @@ import PackageDescription
 let package = Package(
     name: "HTTP",
     platforms: [
-        .iOS(.v14),
+        .iOS("27.0"),
         .macOS(.v11)
     ],
     products: [

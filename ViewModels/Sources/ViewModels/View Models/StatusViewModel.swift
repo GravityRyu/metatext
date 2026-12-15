@@ -153,11 +153,7 @@ public extension StatusViewModel {
 
     var pollOptions: [Poll.Option] { statusService.status.displayStatus.poll?.options ?? [] }
 
-    var pollVotersCount: Int {
-        guard let poll = statusService.status.displayStatus.poll else { return 0 }
-
-        return poll.votersCount ?? poll.votesCount
-    }
+    var pollVotersCount: Int? { statusService.status.displayStatus.poll?.participationCount }
 
     var pollOwnVotes: Set<Int> { Set(statusService.status.displayStatus.poll?.ownVotes ?? []) }
 

@@ -66,23 +66,6 @@ extension AnnouncementView: UIContentView {
     }
 }
 
-extension AnnouncementView: UITextViewDelegate {
-    func textView(
-        _ textView: UITextView,
-        shouldInteractWith URL: URL,
-        in characterRange: NSRange,
-        interaction: UITextItemInteraction) -> Bool {
-        switch interaction {
-        case .invokeDefaultAction:
-            announcementConfiguration.viewModel.urlSelected(URL)
-            return false
-        case .preview: return false
-        case .presentActions: return false
-        @unknown default: return false
-        }
-    }
-}
-
 extension AnnouncementView: UICollectionViewDelegate {
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: true)
@@ -110,7 +93,9 @@ private extension AnnouncementView {
 
         contentTextView.adjustsFontForContentSizeCategory = true
         contentTextView.backgroundColor = .clear
-        contentTextView.delegate = self
+        contentTextView.onLinkSelected = { [weak self] url in
+            self?.announcementConfiguration.viewModel.urlSelected(url)
+        }
         stackView.addArrangedSubview(contentTextView)
 
         let reactionStackView = UIStackView()

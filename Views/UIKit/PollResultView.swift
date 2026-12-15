@@ -15,7 +15,7 @@ final class PollResultView: UIView {
          emojis: [Emoji],
          selected: Bool,
          multipleSelection: Bool,
-         votersCount: Int,
+         votersCount: Int?,
          identityContext: IdentityContext) {
         super.init(frame: .zero)
 
@@ -56,16 +56,14 @@ final class PollResultView: UIView {
         attributedTitle.resizeAttachments(toLineHeight: titleLabel.font.lineHeight)
         titleLabel.attributedText = attributedTitle
 
-        let percent: Float
-
-        if votersCount == 0 {
-            percent = 0
+        if let votesCount = option.votesCount, let votersCount = votersCount {
+            let percent = votersCount == 0 ? 0 : Float(votesCount) / Float(votersCount)
+            percentLabel.text = Self.percentFormatter.string(from: NSNumber(value: percent))
+            percentView.progress = percent
         } else {
-            percent = Float(option.votesCount) / Float(votersCount)
+            percentLabel.isHidden = true
+            percentView.isHidden = true
         }
-
-        percentLabel.text = Self.percentFormatter.string(from: NSNumber(value: percent))
-        percentView.progress = percent
 
         NSLayoutConstraint.activate([
             verticalStackView.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -82,10 +80,10 @@ final class PollResultView: UIView {
 }
 
 extension PollResultView {
-    static func estimatedHeight(width: CGFloat, title: String) -> CGFloat {
-        title.height(width: width, font: .preferredFont(forTextStyle: .callout))
-            + .compactSpacing
-            + 4 // progress view height
+    static func estimatedHeight(width: CGFloat, option: Poll.Option) -> CGFloat {
+        let titleHeight = option.title.height(width: width, font: .preferredFont(forTextStyle: .callout))
+        let progressHeight: CGFloat = option.votesCount == nil ? 0 : .compactSpacing + 4
+        return titleHeight + progressHeight
     }
 }
 

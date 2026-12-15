@@ -26,7 +26,7 @@ public struct AllIdentitiesService {
 
 public extension AllIdentitiesService {
     enum IdentityCreation {
-        case authentication
+        case authentication(WebAuthPresentationAnchor?)
         case registration(Registration)
         case browsing
     }
@@ -69,9 +69,9 @@ public extension AllIdentitiesService {
         let authenticationPublisher: AnyPublisher<(AppAuthorization, AccessToken), Error>
 
         switch kind {
-        case .authentication:
+        case let .authentication(presentationAnchor):
             authenticationPublisher = AuthenticationService(url: url, environment: environment)
-                .authenticate()
+                .authenticate(presentationAnchor: presentationAnchor)
         case let .registration(registration):
             authenticationPublisher = AuthenticationService(url: url, environment: environment)
                 .register(registration, id: id)

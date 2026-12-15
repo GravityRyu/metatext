@@ -5,6 +5,7 @@ import ViewModels
 
 struct SecondaryNavigationView: View {
     @ObservedObject var viewModel: NavigationViewModel
+    var presentationWindow: () -> UIWindow? = { nil }
     @EnvironmentObject var rootViewModel: RootViewModel
     @Environment(\.displayScale) var displayScale: CGFloat
 
@@ -22,9 +23,11 @@ struct SecondaryNavigationView: View {
                         }
                     }
                 }
-                if let instanceURI = viewModel.identityContext.identity.instance?.uri {
+                if viewModel.identityContext.identity.instance != nil {
                     Button {
-                        viewModel.navigateToEditProfile(instanceURI: instanceURI)
+                        if let window = presentationWindow() {
+                            viewModel.navigateToEditProfile(presentationAnchor: window)
+                        }
                     } label: {
                         Label {
                             Text("secondary-navigation.edit-profile").foregroundColor(.primary)
@@ -33,7 +36,9 @@ struct SecondaryNavigationView: View {
                         }
                     }
                     Button {
-                        viewModel.navigateToAccountSettings(instanceURI: instanceURI)
+                        if let window = presentationWindow() {
+                            viewModel.navigateToAccountSettings(presentationAnchor: window)
+                        }
                     } label: {
                         Label {
                             Text("secondary-navigation.account-settings").foregroundColor(.primary)

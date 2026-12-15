@@ -4,6 +4,7 @@ import UIKit
 
 final class TouchFallthroughTextView: UITextView, EmojiInsertable {
     var shouldFallthrough: Bool = true
+    var onLinkSelected: ((URL) -> Void)?
 
     private var linkHighlightView: UIView?
 
@@ -18,6 +19,7 @@ final class TouchFallthroughTextView: UITextView, EmojiInsertable {
         super.init(frame: frame, textContainer: presentTextContainer)
 
         layoutManager.view = self
+        delegate = self
         clipsToBounds = false
         textDragInteraction?.isEnabled = false
         isEditable = false
@@ -81,6 +83,13 @@ final class TouchFallthroughTextView: UITextView, EmojiInsertable {
         return text.isEmpty ? .zero : super.intrinsicContentSize
     }
 
+    @discardableResult
+    func activateLink(_ url: URL) -> Bool {
+        guard let onLinkSelected else { return false }
+        onLinkSelected(url)
+        return true
+    }
+
     func urlAndRect(at point: CGPoint) -> (URL, CGRect)? {
         guard
             let pos = closestPosition(to: point),
@@ -136,6 +145,22 @@ final class TouchFallthroughTextView: UITextView, EmojiInsertable {
         }
 
         return (url, urlRect)
+    }
+}
+
+extension TouchFallthroughTextView: UITextViewDelegate {
+    func textView(_ textView: UITextView, primaryActionFor textItem: UITextItem, defaultAction: UIAction) -> UIAction? {
+        guard case let .link(url) = textItem.content else { return defaultAction }
+        return UIAction { [weak self] _ in self?.activateLink(url) }
+    }
+
+    func textView(
+        _ textView: UITextView,
+        menuConfigurationFor textItem: UITextItem,
+        defaultMenu: UIMenu
+    ) -> UITextItem.MenuConfiguration? {
+        if case .link = textItem.content { return nil }
+        return .init(menu: defaultMenu)
     }
 }
 

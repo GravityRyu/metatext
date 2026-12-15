@@ -1,58 +1,24 @@
 // Copyright © 2021 Metabolist. All rights reserved.
 
-import UIKit
+import Charts
+import SwiftUI
 
-final class LineChartView: UIView {
-    var values = [Int]() {
-        didSet { setNeedsDisplay() }
-    }
+struct TagUsageChart: View {
+    let values: [Int]
 
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-
-        backgroundColor = .clear
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    override var intrinsicContentSize: CGSize {
-        UIView.layoutFittingExpandedSize
-    }
-
-    override func draw(_ rect: CGRect) {
-        let path = UIBezierPath()
-
-        path.lineWidth = Self.lineWidth
-        path.lineCapStyle = .round
-
-        let valueCount = values.count
-
-        guard valueCount > 0, let maxValue = values.max() else { return }
-
-        let inset = Self.lineWidth / 2
-
-        for (index, value) in values.enumerated() {
-            let x = CGFloat(index) / CGFloat(valueCount) * rect.width
-            let y = rect.height - CGFloat(value) / max(CGFloat(maxValue), CGFloat(0).nextUp) * rect.height
-            let point = CGPoint(
-                x: min(max(x, inset), rect.width - inset),
-                y: min(max(y, inset), rect.height - inset))
-
-            if index > 0 {
-                path.addLine(to: point)
+    var body: some View {
+        Chart {
+            ForEach(values.indices, id: \.self) { index in
+                LineMark(x: .value("Day", index), y: .value("Uses", values[index]))
+                    .foregroundStyle(Color(uiColor: .link))
+                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
             }
-
-            path.move(to: point)
         }
-
-        path.close()
-        UIColor.link.setStroke()
-        path.stroke()
+        .chartXAxis(.hidden)
+        .chartYAxis(.hidden)
+        .chartXScale(domain: 0...max(1, values.count - 1))
+        .chartYScale(domain: 0...max(1, values.max() ?? 0))
+        .padding(1)
+        .accessibilityHidden(true)
     }
-}
-
-private extension LineChartView {
-    static let lineWidth: CGFloat = 2
 }

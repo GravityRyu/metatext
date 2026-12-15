@@ -5,7 +5,7 @@ import PackageDescription
 let package = Package(
     name: "ServiceLayer",
     platforms: [
-        .iOS(.v14),
+        .iOS("27.0"),
         .macOS(.v11)
     ],
     products: [
@@ -21,10 +21,10 @@ let package = Package(
         .package(name: "CodableBloomFilter",
                  url: "https://github.com/metabolist/codable-bloom-filter.git",
                  .upToNextMajor(from: "1.0.0")),
-        .package(path: "DB"),
-        .package(path: "Keychain"),
-        .package(path: "MastodonAPI"),
-        .package(path: "Secrets")
+        .package(path: "../DB"),
+        .package(path: "../Keychain"),
+        .package(path: "../MastodonAPI"),
+        .package(path: "../Secrets")
     ],
     targets: [
         .target(

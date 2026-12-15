@@ -49,7 +49,6 @@
       }
     },
     {
-      "enabled" : false,
       "target" : {
         "containerPath" : "container:Mastodon",
         "identifier" : "MastodonTests",
@@ -57,7 +56,6 @@
       }
     },
     {
-      "enabled" : false,
       "target" : {
         "containerPath" : "container:MastodonAPI",
         "identifier" : "MastodonAPITests",

@@ -6,7 +6,7 @@ import Mastodon
 import UIKit
 import ViewModels
 
-final class CompositionInputAccessoryView: UIView {
+final class CompositionInputAccessoryView: UIInputView {
     let tagForInputView = UUID().hashValue
     let autocompleteSelections: AnyPublisher<String, Never>
 
@@ -35,9 +35,8 @@ final class CompositionInputAccessoryView: UIView {
         autocompleteSelections = autocompleteSelectionsSubject.eraseToAnyPublisher()
 
         super.init(
-            frame: .init(
-                origin: .zero,
-                size: .init(width: UIScreen.main.bounds.width, height: .minimumButtonDimension)))
+            frame: .init(origin: .zero, size: .init(width: 0, height: .minimumButtonDimension)),
+            inputViewStyle: .default)
 
         initialSetup()
     }
@@ -47,23 +46,28 @@ final class CompositionInputAccessoryView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    override func didMoveToSuperview() {
-        super.didMoveToSuperview()
+    override var intrinsicContentSize: CGSize {
+        let toolbarHeight = toolbar.sizeThatFits(bounds.size).height
 
-        layoutIfNeeded()
+        return CGSize(
+            width: UIView.noIntrinsicMetric,
+            height: max(toolbarHeight, .minimumButtonDimension) + autocompleteCollectionViewHeightConstraint.constant)
+    }
+
+    override func systemLayoutSizeFitting(_ targetSize: CGSize) -> CGSize {
+        let width = targetSize.width > 0 ? targetSize.width : bounds.width
+
+        return CGSize(width: width, height: intrinsicContentSize.height)
     }
 }
 
 private extension CompositionInputAccessoryView {
     static let autocompleteCollectionViewMaxHeight: CGFloat = 150
 
-    var heightConstraint: NSLayoutConstraint? {
-        superview?.constraints.first(where: { $0.identifier == "accessoryHeight" })
-    }
-
     // swiftlint:disable:next function_body_length
     func initialSetup() {
-        autoresizingMask = .flexibleHeight
+        allowsSelfSizing = true
+        autoresizingMask = .flexibleWidth
 
         addSubview(autocompleteCollectionView)
         autocompleteCollectionView.translatesAutoresizingMaskIntoConstraints = false
@@ -90,7 +94,6 @@ private extension CompositionInputAccessoryView {
             toolbar.leadingAnchor.constraint(equalTo: leadingAnchor),
             toolbar.trailingAnchor.constraint(equalTo: trailingAnchor),
             toolbar.bottomAnchor.constraint(equalTo: bottomAnchor),
-            toolbar.heightAnchor.constraint(equalToConstant: .minimumButtonDimension),
             autocompleteCollectionViewHeightConstraint
         ])
 
@@ -184,20 +187,17 @@ private extension CompositionInputAccessoryView {
         let charactersBarItem = UIBarButtonItem()
 
         charactersBarItem.isEnabled = false
+        charactersBarItem.hidesSharedBackground = true
+        charactersBarItem.isPaddingRemoved = true
 
         toolbar.items = [
             attachmentButton,
-            UIBarButtonItem.fixedSpace(.defaultSpacing),
             pollButton,
-            UIBarButtonItem.fixedSpace(.defaultSpacing),
             visibilityButton,
-            UIBarButtonItem.fixedSpace(.defaultSpacing),
             contentWarningButton,
-            UIBarButtonItem.fixedSpace(.defaultSpacing),
             emojiButton,
             UIBarButtonItem.flexibleSpace(),
             charactersBarItem,
-            UIBarButtonItem.fixedSpace(.defaultSpacing),
             addButton]
 
         viewModel.$canAddAttachment
@@ -214,7 +214,7 @@ private extension CompositionInputAccessoryView {
             charactersBarItem.setTitleTextAttributes(
                 [.foregroundColor: $0 < 0 ? UIColor.systemRed : UIColor.label],
                 for: .disabled)
-            charactersBarItem.accessibilityHint = String.localizedStringWithFormat(
+            charactersBarItem.accessibilityLabel = String.localizedStringWithFormat(
                 NSLocalizedString("compose.characters-remaining-accessibility-label-%ld", comment: ""),
                 $0)
         }
@@ -347,8 +347,7 @@ private extension CompositionInputAccessoryView {
         autocompleteCollectionViewHeightConstraint.constant = autocompleteCollectionViewHeight
         autocompleteCollectionView.alpha = autocompleteCollectionViewHeightConstraint.constant == .hairline ? 0 : 1
 
-        heightConstraint?.constant = .minimumButtonDimension + autocompleteCollectionViewHeight
-        updateConstraints()
-        superview?.superview?.layoutIfNeeded()
+        invalidateIntrinsicContentSize()
+        superview?.layoutIfNeeded()
     }
 }

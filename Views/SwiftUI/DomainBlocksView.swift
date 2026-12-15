@@ -42,7 +42,7 @@ import PreviewViewModels
 
 struct DomainBlocksView_Previews: PreviewProvider {
     static var previews: some View {
-        NavigationView {
+        NavigationStack {
             DomainBlocksView(viewModel: .preview)
         }
     }

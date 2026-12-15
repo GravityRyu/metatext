@@ -6,6 +6,7 @@ import Mastodon
 
 public enum TagsEndpoint {
     case trends
+    case legacyTrends
 }
 
 extension TagsEndpoint: Endpoint {
@@ -13,13 +14,10 @@ extension TagsEndpoint: Endpoint {
 
     public var pathComponentsInContext: [String] {
         switch self {
-        case .trends: return ["trends"]
+        case .trends: return ["trends", "tags"]
+        case .legacyTrends: return ["trends"]
         }
     }
 
-    public var method: HTTPMethod {
-        switch self {
-        case .trends: return .get
-        }
-    }
+    public var method: HTTPMethod { .get }
 }

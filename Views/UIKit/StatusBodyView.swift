@@ -6,7 +6,7 @@ import ViewModels
 
 final class StatusBodyView: UIView {
     let spoilerTextLabel = AnimatedAttachmentLabel()
-    let toggleShowContentButton = CapsuleButton()
+    let toggleShowContentButton = UIButton.prominentCapsule()
     let contentTextView = TouchFallthroughTextView()
     let attachmentsView = AttachmentsView()
     let pollView = PollView()
@@ -76,15 +76,7 @@ final class StatusBodyView: UIView {
                         name: String.localizedStringWithFormat(
                             NSLocalizedString("accessibility.activate-link-%@", comment: ""),
                             mutableContent.attributedSubstring(from: range).string)) { [weak self] _ in
-                        guard let contentTextView = self?.contentTextView else { return false }
-
-                        _ = contentTextView.delegate?.textView?(
-                            contentTextView,
-                            shouldInteractWith: url,
-                            in: range,
-                            interaction: .invokeDefaultAction)
-
-                        return true
+                        self?.contentTextView.activateLink(url) ?? false
                     })
             }
 
@@ -188,23 +180,6 @@ extension StatusBodyView {
     }
 }
 
-extension StatusBodyView: UITextViewDelegate {
-    func textView(
-        _ textView: UITextView,
-        shouldInteractWith URL: URL,
-        in characterRange: NSRange,
-        interaction: UITextItemInteraction) -> Bool {
-        switch interaction {
-        case .invokeDefaultAction:
-            viewModel?.urlSelected(URL)
-            return false
-        case .preview: return false
-        case .presentActions: return false
-        @unknown default: return false
-        }
-    }
-}
-
 private extension StatusBodyView {
     func initialSetup() {
         let stackView = UIStackView()
@@ -225,7 +200,9 @@ private extension StatusBodyView {
 
         contentTextView.adjustsFontForContentSizeCategory = true
         contentTextView.backgroundColor = .clear
-        contentTextView.delegate = self
+        contentTextView.onLinkSelected = { [weak self] url in
+            self?.viewModel?.urlSelected(url)
+        }
         stackView.addArrangedSubview(contentTextView)
 
         stackView.addArrangedSubview(attachmentsView)

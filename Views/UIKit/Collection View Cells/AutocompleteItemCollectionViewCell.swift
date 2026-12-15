@@ -12,7 +12,7 @@ final class AutocompleteItemCollectionViewCell: SeparatorConfiguredCollectionVie
 
         contentConfiguration = AutocompleteItemContentConfiguration(item: item, identityContext: identityContext)
 
-        var backgroundConfiguration = UIBackgroundConfiguration.listPlainCell().updated(for: state)
+        var backgroundConfiguration = UIBackgroundConfiguration.listCell().updated(for: state)
 
         if !state.isHighlighted && !state.isSelected {
             backgroundConfiguration.backgroundColor = .clear

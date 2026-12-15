@@ -99,7 +99,7 @@ import PreviewViewModels
 
 struct MuteView_Previews: PreviewProvider {
     static var previews: some View {
-        NavigationView {
+        NavigationStack {
             MuteView(viewModel: .preview)
         }
     }

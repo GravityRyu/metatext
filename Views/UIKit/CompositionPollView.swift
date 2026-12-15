@@ -54,30 +54,32 @@ private extension CompositionPollView {
         stackView.addArrangedSubview(buttonsStackView)
         buttonsStackView.distribution = .fillEqually
 
-        let addChoiceButton = UIButton(primaryAction: UIAction { [weak self] _ in self?.viewModel.addPollOption() })
+        var choiceConfiguration = UIButton.Configuration.plain()
+        choiceConfiguration.image = UIImage(systemName: "plus")
+        choiceConfiguration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(scale: .medium)
+        choiceConfiguration.imagePadding = .defaultSpacing
+        choiceConfiguration.titleLineBreakMode = .byWordWrapping
+        choiceConfiguration.title = NSLocalizedString("compose.poll.add-choice", comment: "")
 
+        let addChoiceButton = UIButton(
+            configuration: choiceConfiguration,
+            primaryAction: UIAction { [weak self] _ in self?.viewModel.addPollOption() })
+        addChoiceButton.titleLabel?.adjustsFontForContentSizeCategory = true
         buttonsStackView.addArrangedSubview(addChoiceButton)
-        addChoiceButton.setImage(
-            UIImage(systemName: "plus",
-                    withConfiguration: UIImage.SymbolConfiguration(scale: .medium)),
-            for: .normal)
-        addChoiceButton.setTitle(NSLocalizedString("compose.poll.add-choice", comment: ""), for: .normal)
-        addChoiceButton.imageEdgeInsets = .init(top: 0, left: 0, bottom: 0, right: .defaultSpacing)
 
-        let expiresInButton = UIButton(type: .system)
+        var expiryConfiguration = choiceConfiguration
+        expiryConfiguration.image = UIImage(systemName: "clock")
+        expiryConfiguration.title = nil
 
+        let expiresInButton = UIButton(configuration: expiryConfiguration)
+        expiresInButton.titleLabel?.adjustsFontForContentSizeCategory = true
         buttonsStackView.addArrangedSubview(expiresInButton)
-        expiresInButton.setImage(
-            UIImage(systemName: "clock",
-                    withConfiguration: UIImage.SymbolConfiguration(scale: .medium)),
-            for: .normal)
         expiresInButton.showsMenuAsPrimaryAction = true
         expiresInButton.menu = UIMenu(children: CompositionViewModel.PollExpiry.allCases.map { expiry in
             UIAction(title: Self.format(expiry: expiry) ?? "") { [weak self] _ in
                 self?.viewModel.pollExpiresIn = expiry
             }
         })
-        expiresInButton.imageEdgeInsets = .init(top: 0, left: 0, bottom: 0, right: .defaultSpacing)
 
         let switchStackView = UIStackView()
 
@@ -148,7 +150,7 @@ private extension CompositionPollView {
         .store(in: &cancellables)
 
         viewModel.$pollExpiresIn
-            .sink { expiresInButton.setTitle(Self.format(expiry: $0), for: .normal) }
+            .sink { expiresInButton.configuration?.title = Self.format(expiry: $0) }
             .store(in: &cancellables)
 
         viewModel.$pollMultipleChoice

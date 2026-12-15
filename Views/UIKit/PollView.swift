@@ -8,7 +8,7 @@ import ViewModels
 final class PollView: UIView {
     private let stackView = UIStackView()
     private let bottomStackView = UIStackView()
-    private let voteButton = CapsuleButton()
+    private let voteButton = UIButton.prominentCapsule()
     private let refreshButton = UIButton(type: .system)
     private let refreshDividerLabel = UILabel()
     private let votesCountLabel = UILabel()
@@ -121,14 +121,22 @@ final class PollView: UIView {
 
             stackView.addArrangedSubview(bottomStackView)
 
-            let votesCount = String.localizedStringWithFormat(
-                NSLocalizedString("status.poll.participation-count-%ld", comment: ""),
-                viewModel.pollVotersCount)
+            let votesCount: String?
+            if let pollVotersCount = viewModel.pollVotersCount {
+                let count = String.localizedStringWithFormat(
+                    NSLocalizedString("status.poll.participation-count-%ld", comment: ""),
+                    pollVotersCount)
+                votesCount = count
+                accessibilityAttributedLabel.appendWithSeparator(count)
+            } else {
+                votesCount = nil
+            }
 
             votesCountLabel.text = votesCount
-            votesCountLabel.isAccessibilityElement = true
-            votesCountLabel.accessibilityLabel = votesCountLabel.text
-            accessibilityAttributedLabel.appendWithSeparator(votesCount)
+            votesCountLabel.isHidden = votesCount == nil
+            votesCountLabel.isAccessibilityElement = votesCount != nil
+            votesCountLabel.accessibilityLabel = votesCount
+            votesCountDividerLabel.isHidden = votesCount == nil
 
             if !viewModel.isPollExpired, let pollTimeLeft = viewModel.pollTimeLeft {
                 expiryLabel.text = String.localizedStringWithFormat(
@@ -186,7 +194,7 @@ extension PollView {
                 if open {
                     height += PollOptionButton.estimatedHeight(width: width, title: option.title)
                 } else {
-                    height += PollResultView.estimatedHeight(width: width, title: option.title)
+                    height += PollResultView.estimatedHeight(width: width, option: option)
                 }
 
                 height += .defaultSpacing

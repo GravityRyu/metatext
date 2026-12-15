@@ -3,10 +3,13 @@
 import UIKit
 
 final class CopyableLabel: UILabel {
+    private lazy var editMenuInteraction = UIEditMenuInteraction(delegate: self)
+
     override init(frame: CGRect) {
         super.init(frame: frame)
 
         isUserInteractionEnabled = true
+        addInteraction(editMenuInteraction)
         addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(showCopyMenu(sender:))))
     }
 
@@ -26,14 +29,19 @@ final class CopyableLabel: UILabel {
     }
 }
 
+extension CopyableLabel: UIEditMenuInteractionDelegate {
+    func editMenuInteraction(
+        _ interaction: UIEditMenuInteraction,
+        targetRectFor configuration: UIEditMenuConfiguration
+    ) -> CGRect {
+        bounds
+    }
+}
+
 private extension CopyableLabel {
-    @objc func showCopyMenu(sender: Any) {
-        becomeFirstResponder()
-
-        let menuController = UIMenuController.shared
-
-        if !menuController.isMenuVisible {
-            menuController.showMenu(from: self, rect: bounds)
-        }
+    @objc func showCopyMenu(sender: UILongPressGestureRecognizer) {
+        guard sender.state == .began, becomeFirstResponder() else { return }
+        let configuration = UIEditMenuConfiguration(identifier: nil, sourcePoint: sender.location(in: self))
+        editMenuInteraction.presentEditMenu(with: configuration)
     }
 }

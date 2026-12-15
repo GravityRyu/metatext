@@ -16,23 +16,29 @@ extension WebAuthSession {
     static func publisher(
         url: URL,
         callbackURLScheme: String?,
-        presentationContextProvider: WebAuthPresentationContextProviding) -> AnyPublisher<URL, Error> {
+        presentationAnchor: WebAuthPresentationAnchor?) -> AnyPublisher<URL, Error> {
         Future<URL, Error> { promise in
-            let webAuthSession = Self(
-                url: url,
-                callbackURLScheme: callbackURLScheme) { oauthCallbackURL, error in
-                if let error = error {
-                    promise(.failure(error))
-                } else if let oauthCallbackURL = oauthCallbackURL {
-                    promise(.success(oauthCallbackURL))
-                } else {
-                    promise(.failure(URLError(.unknown)))
-                }
-            }
-
             DispatchQueue.main.async {
-                webAuthSession.presentationContextProvider = presentationContextProvider
-                webAuthSession.start()
+                let provider = presentationAnchor.map { WebAuthSessionContextProvider(anchor: $0) }
+                let webAuthSession = Self(
+                    url: url,
+                    callbackURLScheme: callbackURLScheme) { oauthCallbackURL, error in
+                    // ASWebAuthenticationSession holds its provider weakly.
+                    defer { withExtendedLifetime(provider) {} }
+
+                    if let error = error {
+                        promise(.failure(error))
+                    } else if let oauthCallbackURL = oauthCallbackURL {
+                        promise(.success(oauthCallbackURL))
+                    } else {
+                        promise(.failure(URLError(.unknown)))
+                    }
+                }
+
+                webAuthSession.presentationContextProvider = provider
+                if !webAuthSession.start() {
+                    promise(.failure(AuthenticationError.sessionCouldNotStart))
+                }
             }
         }
         .eraseToAnyPublisher()
@@ -40,11 +46,18 @@ extension WebAuthSession {
 }
 
 final class WebAuthSessionContextProvider: NSObject, ASWebAuthenticationPresentationContextProviding {
+    private let anchor: ASPresentationAnchor
+
+    init(anchor: ASPresentationAnchor) {
+        self.anchor = anchor
+    }
+
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
-        ASPresentationAnchor()
+        anchor
     }
 }
 
+public typealias WebAuthPresentationAnchor = ASPresentationAnchor
 public typealias WebAuthSessionCompletionHandler = ASWebAuthenticationSession.CompletionHandler
 public typealias WebAuthSessionError = ASWebAuthenticationSessionError
 public typealias WebAuthPresentationContextProviding = ASWebAuthenticationPresentationContextProviding

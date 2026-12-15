@@ -7,6 +7,7 @@ import ViewModels
 final class MainNavigationViewController: UITabBarController {
     private let viewModel: NavigationViewModel
     private let rootViewModel: RootViewModel
+    private let newStatusButton = UIButton(configuration: .glass())
     private var cancellables = Set<AnyCancellable>()
 
     init(viewModel: NavigationViewModel, rootViewModel: RootViewModel) {
@@ -25,6 +26,7 @@ final class MainNavigationViewController: UITabBarController {
         super.viewDidLoad()
 
         delegate = self
+        setupNewStatusButton()
 
         viewModel.$presentedNewStatusViewModel.sink { [weak self] in
             if let newStatusViewModel = $0 {
@@ -116,8 +118,9 @@ private extension MainNavigationViewController {
                 rootViewModel: rootViewModel)
         ]
 
-        if viewModel.identityContext.identity.authenticated && !pending {
-            tabBar.isHidden = false
+        let showsAuthenticatedTabs = viewModel.identityContext.identity.authenticated && !pending
+
+        if showsAuthenticatedTabs {
             controllers.append(ExploreViewController(viewModel: viewModel.exploreViewModel(),
                                                      rootViewModel: rootViewModel))
             controllers.append(NotificationsViewController(viewModel: viewModel, rootViewModel: rootViewModel))
@@ -130,10 +133,6 @@ private extension MainNavigationViewController {
             conversationsViewController.navigationItem.title = NavigationViewModel.Tab.messages.title
 
             controllers.append(conversationsViewController)
-
-            setupNewStatusButton()
-        } else {
-            tabBar.isHidden = true
         }
 
         let secondaryNavigationButton = SecondaryNavigationButton(viewModel: viewModel, rootViewModel: rootViewModel)
@@ -142,39 +141,47 @@ private extension MainNavigationViewController {
             controller.navigationItem.leftBarButtonItem = secondaryNavigationButton
         }
 
-        viewControllers = controllers.map(SwipeableNavigationController.init(rootViewController:))
+        viewControllers = controllers.map(UINavigationController.init(rootViewController:))
+        isTabBarHidden = !showsAuthenticatedTabs
+        newStatusButton.isHidden = !showsAuthenticatedTabs
     }
 
     func setupNewStatusButton() {
-        let newStatusButtonView = NewStatusButtonView(primaryAction: UIAction { [weak self] _ in
+        newStatusButton.configuration?.cornerStyle = .capsule
+        newStatusButton.configuration?.image = UIImage(systemName: "pencil")
+        newStatusButton.configuration?.preferredSymbolConfigurationForImage =
+            UIImage.SymbolConfiguration(pointSize: .newStatusButtonDimension / 2)
+        newStatusButton.addAction(UIAction { [weak self] _ in
             guard let self = self else { return }
 
             self.viewModel.presentedNewStatusViewModel =
                 self.rootViewModel.newStatusViewModel(identityContext: self.viewModel.identityContext)
-        })
+        }, for: .primaryActionTriggered)
 
-        view.addSubview(newStatusButtonView)
-        newStatusButtonView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(newStatusButton)
+        newStatusButton.translatesAutoresizingMaskIntoConstraints = false
 
-        viewModel.identityContext.$appPreferences.map(\.statusWord).removeDuplicates().sink {
+        viewModel.identityContext.$appPreferences.map(\.statusWord).removeDuplicates().sink { [weak self] in
             switch $0 {
             case .toot:
-                newStatusButtonView.button.accessibilityLabel =
+                self?.newStatusButton.accessibilityLabel =
                     NSLocalizedString("compose-button.accessibility-label.toot", comment: "")
-            case.post:
-                newStatusButtonView.button.accessibilityLabel =
+            case .post:
+                self?.newStatusButton.accessibilityLabel =
                     NSLocalizedString("compose-button.accessibility-label.post", comment: "")
             }
         }
         .store(in: &cancellables)
 
         NSLayoutConstraint.activate([
-            newStatusButtonView.widthAnchor.constraint(equalToConstant: .newStatusButtonDimension),
-            newStatusButtonView.heightAnchor.constraint(equalToConstant: .newStatusButtonDimension),
-            newStatusButtonView.trailingAnchor.constraint(
-                equalTo: view.safeAreaLayoutGuide.trailingAnchor,
+            newStatusButton.widthAnchor.constraint(equalToConstant: .newStatusButtonDimension),
+            newStatusButton.heightAnchor.constraint(equalTo: newStatusButton.widthAnchor),
+            newStatusButton.trailingAnchor.constraint(
+                equalTo: contentLayoutGuide.trailingAnchor,
                 constant: -.defaultSpacing * 2),
-            newStatusButtonView.bottomAnchor.constraint(equalTo: tabBar.topAnchor, constant: -.defaultSpacing * 2)
+            newStatusButton.bottomAnchor.constraint(
+                equalTo: contentLayoutGuide.bottomAnchor,
+                constant: -.defaultSpacing * 2)
         ])
     }
 
@@ -187,8 +194,10 @@ private extension MainNavigationViewController {
             }
         }
 
-        let secondaryNavigationView = SecondaryNavigationView(viewModel: viewModel)
-            .environmentObject(rootViewModel)
+        let secondaryNavigationView = SecondaryNavigationView(viewModel: viewModel) { [weak self] in
+            self?.viewIfLoaded?.window
+        }
+        .environmentObject(rootViewModel)
         let hostingController = UIHostingController(rootView: secondaryNavigationView)
 
         hostingController.navigationItem.leftBarButtonItem = UIBarButtonItem(

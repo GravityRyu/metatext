@@ -17,15 +17,14 @@ struct RootView: View {
                 .onReceive(navigationViewModel.identityContext.$appPreferences.map(\.colorScheme),
                            perform: setColorScheme)
         } else {
-            NavigationView {
+            NavigationStack {
                 AddIdentityView(
                     viewModelClosure: { viewModel.addIdentityViewModel() },
                     displayWelcome: true)
                 .navigationBarTitleDisplayMode(.inline)
-                .navigationBarHidden(true)
+                .toolbar(.hidden, for: .navigationBar)
             }
             .environmentObject(viewModel)
-            .navigationViewStyle(StackNavigationViewStyle())
             .transition(.opacity)
         }
     }

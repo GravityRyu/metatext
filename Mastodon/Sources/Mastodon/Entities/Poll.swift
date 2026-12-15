@@ -5,7 +5,7 @@ import Foundation
 public struct Poll: Codable, Hashable {
     public struct Option: Codable, Hashable {
         public var title: String
-        public var votesCount: Int
+        public var votesCount: Int?
     }
 
     public let id: Id
@@ -22,4 +22,14 @@ public struct Poll: Codable, Hashable {
 
 public extension Poll {
     typealias Id = String
+
+    var participationCount: Int? {
+        if let votersCount = votersCount {
+            return votersCount
+        }
+
+        // GoToSocial reports only the viewer's own votes while option totals are hidden.
+        guard options.contains(where: { $0.votesCount != nil }) else { return nil }
+        return votesCount
+    }
 }

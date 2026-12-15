@@ -29,6 +29,6 @@ public extension ExploreService {
     }
 
     func fetchTrends() -> AnyPublisher<[Tag], Error> {
-        mastodonAPIClient.request(TagsEndpoint.trends)
+        mastodonAPIClient.requestTrendingTags()
     }
 }

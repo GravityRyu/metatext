@@ -115,7 +115,6 @@ private extension CompositionView {
         textView.textContainer.lineFragmentPadding = 0
         textView.inputAccessoryView = textInputAccessoryView
         textView.tag = textInputAccessoryView.tagForInputView
-        textView.inputAccessoryView?.sizeToFit()
         textView.delegate = self
 
         textView.addSubview(textViewPlaceholder)

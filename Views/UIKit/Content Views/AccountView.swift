@@ -66,23 +66,6 @@ extension AccountView: UIContentView {
     }
 }
 
-extension AccountView: UITextViewDelegate {
-    func textView(
-        _ textView: UITextView,
-        shouldInteractWith URL: URL,
-        in characterRange: NSRange,
-        interaction: UITextItemInteraction) -> Bool {
-        switch interaction {
-        case .invokeDefaultAction:
-            accountConfiguration.viewModel.urlSelected(URL)
-            return false
-        case .preview: return false
-        case .presentActions: return false
-        @unknown default: return false
-        }
-    }
-}
-
 private extension AccountView {
     // swiftlint:disable:next function_body_length
     func initialSetup() {
@@ -114,7 +97,9 @@ private extension AccountView {
         accountLabel.adjustsFontForContentSizeCategory = true
         accountLabel.textColor = .secondaryLabel
         noteTextView.backgroundColor = .clear
-        noteTextView.delegate = self
+        noteTextView.onLinkSelected = { [weak self] url in
+            self?.accountConfiguration.viewModel.urlSelected(url)
+        }
 
         let largeTitlePointSize = UIFont.preferredFont(forTextStyle: .largeTitle).pointSize
 

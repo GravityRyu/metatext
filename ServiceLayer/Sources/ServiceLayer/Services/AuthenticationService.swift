@@ -5,14 +5,23 @@ import Foundation
 import Mastodon
 import MastodonAPI
 
-public enum AuthenticationError: Error {
+public enum AuthenticationError: LocalizedError {
     case canceled
+    case sessionCouldNotStart
+
+    public var errorDescription: String? {
+        switch self {
+        case .canceled:
+            return WebAuthSessionError(.canceledLogin).localizedDescription
+        case .sessionCouldNotStart:
+            return NSLocalizedString("Could not open the browser sign-in session.", comment: "")
+        }
+    }
 }
 
 struct AuthenticationService {
     private let mastodonAPIClient: MastodonAPIClient
     private let webAuthSessionType: WebAuthSession.Type
-    private let webAuthSessionContextProvider = WebAuthSessionContextProvider()
 
     init(url: URL, environment: AppEnvironment) {
         mastodonAPIClient = MastodonAPIClient(session: environment.session, instanceURL: url)
@@ -21,11 +30,13 @@ struct AuthenticationService {
 }
 
 extension AuthenticationService {
-    func authenticate() -> AnyPublisher<(AppAuthorization, AccessToken), Error> {
+    func authenticate(presentationAnchor: WebAuthPresentationAnchor? = nil) -> AnyPublisher<(AppAuthorization, AccessToken), Error> {
         let authorization = appAuthorization(redirectURI: OAuth.authorizationCallbackURL).share()
 
         return authorization
-            .zip(authorization.flatMap(authenticate(appAuthorization:)))
+            .zip(authorization.flatMap { [weak presentationAnchor] in
+                authenticate(appAuthorization: $0, presentationAnchor: presentationAnchor)
+            })
             .eraseToAnyPublisher()
     }
 
@@ -115,14 +126,15 @@ private extension AuthenticationService {
         return authorizationURL
     }
 
-    func authenticate(appAuthorization: AppAuthorization) -> AnyPublisher<AccessToken, Error> {
+    func authenticate(appAuthorization: AppAuthorization,
+                      presentationAnchor: WebAuthPresentationAnchor?) -> AnyPublisher<AccessToken, Error> {
         Just(appAuthorization)
             .tryMap(authorizationURL(appAuthorization:))
-            .flatMap {
+            .flatMap { [weak presentationAnchor] in
                 webAuthSessionType.publisher(
                     url: $0,
                     callbackURLScheme: OAuth.callbackURLScheme,
-                    presentationContextProvider: webAuthSessionContextProvider)
+                    presentationAnchor: presentationAnchor)
             }
             .mapError { error -> Error in
                 if (error as? WebAuthSessionError)?.code == .canceledLogin {

@@ -31,6 +31,10 @@ final class StatusView: UIView {
     let shareButton = UIButton()
     let menuButton = UIButton()
     let buttonsStackView = UIStackView()
+    private lazy var actionButtonsMinimumHeight = buttonsStackView.heightAnchor.constraint(
+        greaterThanOrEqualToConstant: .minimumButtonDimension * 2 / 3)
+    private lazy var contextActionButtonsHeight = buttonsStackView.heightAnchor.constraint(
+        equalToConstant: .minimumButtonDimension)
     let reportSelectionSwitch = UISwitch()
 
     private let containerStackView = UIStackView()
@@ -135,25 +139,7 @@ extension StatusView: UIContentView {
     }
 }
 
-extension StatusView: UITextViewDelegate {
-    func textView(
-        _ textView: UITextView,
-        shouldInteractWith URL: URL,
-        in characterRange: NSRange,
-        interaction: UITextItemInteraction) -> Bool {
-        switch interaction {
-        case .invokeDefaultAction:
-            statusConfiguration.viewModel.urlSelected(URL)
-            return false
-        case .preview: return false
-        case .presentActions: return false
-        @unknown default: return false
-        }
-    }
-}
-
 private extension StatusView {
-    static let actionButtonTitleEdgeInsets = UIEdgeInsets(top: 0, left: 2, bottom: 0, right: 0)
     static let reblogAvatarDimension: CGFloat = .avatarDimension * 7 / 8
 
     var actionButtons: [UIButton] {
@@ -366,12 +352,20 @@ private extension StatusView {
 
         menuButton.showsMenuAsPrimaryAction = true
 
+        var actionConfiguration = UIButton.Configuration.plain()
+        actionConfiguration.baseForegroundColor = .secondaryLabel
+        actionConfiguration.imagePadding = 2
+        actionConfiguration.contentInsets = .zero
+        actionConfiguration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+            var attributes = attributes
+            attributes.font = .preferredFont(forTextStyle: .footnote)
+            return attributes
+        }
+
         for button in actionButtons {
-            button.titleLabel?.font = .preferredFont(forTextStyle: .footnote)
+            button.configuration = actionConfiguration
+            button.titleLabel?.adjustsFontForContentSizeCategory = true
             button.titleLabel?.adjustsFontSizeToFitWidth = true
-            button.tintColor = .secondaryLabel
-            button.setTitleColor(.secondaryLabel, for: .normal)
-            button.titleEdgeInsets = Self.actionButtonTitleEdgeInsets
             buttonsStackView.addArrangedSubview(button)
             button.widthAnchor.constraint(greaterThanOrEqualToConstant: .minimumButtonDimension).isActive = true
         }
@@ -602,15 +596,10 @@ private extension StatusView {
         interactionsStackView.isHidden = noInteractions
         buttonsDividerView.isHidden = !isContextParent
 
+        actionButtonsMinimumHeight.isActive = !isContextParent
+        contextActionButtonsHeight.isActive = isContextParent
         for button in actionButtons {
             button.contentHorizontalAlignment = isContextParent ? .center : .leading
-
-            if isContextParent {
-                button.heightAnchor.constraint(equalToConstant: .minimumButtonDimension).isActive = true
-            } else {
-                button.heightAnchor.constraint(
-                    greaterThanOrEqualToConstant: .minimumButtonDimension * 2 / 3).isActive = true
-            }
         }
 
         setButtonImages(font: isContextParent
@@ -625,8 +614,8 @@ private extension StatusView {
             reblogButton.setCountTitle(count: viewModel.reblogsCount, isContextParent: isContextParent)
             favoriteButton.setCountTitle(count: viewModel.favoritesCount, isContextParent: isContextParent)
         } else {
-            reblogButton.setTitle(nil, for: .normal)
-            favoriteButton.setTitle(nil, for: .normal)
+            reblogButton.configuration?.title = nil
+            favoriteButton.configuration?.title = nil
         }
 
         setReblogButtonColor(reblogged: viewModel.reblogged)
@@ -850,23 +839,21 @@ private extension StatusView {
             }
         }
 
-        replyButton.setImage(UIImage(systemName: "bubble.right",
-                                     withConfiguration: UIImage.SymbolConfiguration(pointSize: font.pointSize)),
-                             for: .normal)
-        reblogButton.setImage(UIImage(systemName: reblogSystemImageName,
-                                      withConfiguration: UIImage.SymbolConfiguration(
-                                        pointSize: font.pointSize,
-                                        weight: statusConfiguration.viewModel.reblogged ? .bold : .regular)),
-                             for: .normal)
-        favoriteButton.setImage(UIImage(systemName: statusConfiguration.viewModel.favorited ? "star.fill" : "star",
-                                        withConfiguration: UIImage.SymbolConfiguration(pointSize: font.pointSize)),
-                                for: .normal)
-        shareButton.setImage(UIImage(systemName: "square.and.arrow.up",
-                                     withConfiguration: UIImage.SymbolConfiguration(pointSize: font.pointSize)),
-                             for: .normal)
-        menuButton.setImage(UIImage(systemName: "ellipsis",
-                                    withConfiguration: UIImage.SymbolConfiguration(pointSize: font.pointSize)),
-                            for: .normal)
+        let symbolConfiguration = UIImage.SymbolConfiguration(pointSize: font.pointSize)
+
+        replyButton.configuration?.image = UIImage(systemName: "bubble.right", withConfiguration: symbolConfiguration)
+        reblogButton.configuration?.image = UIImage(
+            systemName: reblogSystemImageName,
+            withConfiguration: UIImage.SymbolConfiguration(
+                pointSize: font.pointSize,
+                weight: statusConfiguration.viewModel.reblogged ? .bold : .regular))
+        favoriteButton.configuration?.image = UIImage(
+            systemName: statusConfiguration.viewModel.favorited ? "star.fill" : "star",
+            withConfiguration: symbolConfiguration)
+        shareButton.configuration?.image = UIImage(
+            systemName: "square.and.arrow.up",
+            withConfiguration: symbolConfiguration)
+        menuButton.configuration?.image = UIImage(systemName: "ellipsis", withConfiguration: symbolConfiguration)
     }
 
     @objc func reblogButtonDoubleTap(sender: UIButton, event: UIEvent) {
@@ -892,8 +879,7 @@ private extension StatusView {
     func setReblogButtonColor(reblogged: Bool) {
         let reblogColor: UIColor = reblogged ? .systemGreen : .secondaryLabel
 
-        reblogButton.tintColor = reblogColor
-        reblogButton.setTitleColor(reblogColor, for: .normal)
+        reblogButton.configuration?.baseForegroundColor = reblogColor
 
         if reblogged {
             reblogButton.accessibilityLabel =
@@ -907,8 +893,7 @@ private extension StatusView {
     func setFavoriteButtonColor(favorited: Bool) {
         let favoriteColor: UIColor = favorited ? .systemYellow : .secondaryLabel
 
-        favoriteButton.tintColor = favoriteColor
-        favoriteButton.setTitleColor(favoriteColor, for: .normal)
+        favoriteButton.configuration?.baseForegroundColor = favoriteColor
 
         if favorited {
             favoriteButton.accessibilityLabel =
@@ -1185,7 +1170,7 @@ private extension StatusView {
 
 private extension UIButton {
     func setCountTitle(count: Int, isContextParent: Bool) {
-        setTitle((isContextParent || count == 0) ? nil : String(count), for: .normal)
+        configuration?.title = (isContextParent || count == 0) ? nil : String(count)
     }
 }
 // swiftlint:enable file_length

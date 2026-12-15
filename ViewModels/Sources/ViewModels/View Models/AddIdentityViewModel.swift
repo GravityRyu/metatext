@@ -66,8 +66,8 @@ public final class AddIdentityViewModel: ObservableObject {
 }
 
 public extension AddIdentityViewModel {
-    func logInTapped() {
-        addIdentity(kind: .authentication)
+    func logInTapped(presentationAnchor: WebAuthPresentationAnchor? = nil) {
+        addIdentity(kind: .authentication(presentationAnchor))
     }
 
     func browseTapped() {

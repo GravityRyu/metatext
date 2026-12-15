@@ -1,13 +1,16 @@
 // Copyright © 2020 Metabolist. All rights reserved.
 
 import Mastodon
+import SwiftUI
 import UIKit
 
 final class TagView: UIView {
     private let nameLabel = UILabel()
     private let accountsLabel = UILabel()
     private let usesLabel = UILabel()
-    private let lineChartView = LineChartView()
+    private let lineChartView = UIHostingConfiguration { TagUsageChart(values: []) }
+        .margins(.all, 0)
+        .makeContentView()
     private var tagConfiguration: TagContentConfiguration
 
     init(configuration: TagContentConfiguration) {
@@ -77,13 +80,16 @@ private extension TagView {
 
         stackView.addArrangedSubview(lineChartView)
 
+        let chartAspectRatio = lineChartView.widthAnchor.constraint(equalTo: lineChartView.heightAnchor, multiplier: 16 / 9)
+        chartAspectRatio.priority = .justBelowMax
+
         NSLayoutConstraint.activate([
             stackView.leadingAnchor.constraint(equalTo: readableContentGuide.leadingAnchor),
             stackView.topAnchor.constraint(equalTo: readableContentGuide.topAnchor),
             stackView.trailingAnchor.constraint(equalTo: readableContentGuide.trailingAnchor),
             stackView.bottomAnchor.constraint(equalTo: readableContentGuide.bottomAnchor),
             lineChartView.heightAnchor.constraint(equalTo: usesLabel.heightAnchor),
-            lineChartView.widthAnchor.constraint(equalTo: lineChartView.heightAnchor, multiplier: 16 / 9)
+            chartAspectRatio
         ])
     }
 
@@ -115,8 +121,13 @@ private extension TagView {
             usesLabel.isHidden = true
         }
 
-        lineChartView.values = viewModel.usageHistory.reversed()
-        lineChartView.isHidden = viewModel.usageHistory.isEmpty
+        let usageHistory = Array(viewModel.usageHistory.reversed())
+
+        lineChartView.isHidden = usageHistory.isEmpty
+        if !usageHistory.isEmpty {
+            lineChartView.configuration = UIHostingConfiguration { TagUsageChart(values: usageHistory) }
+                .margins(.all, 0)
+        }
 
         self.accessibilityLabel = accessibilityLabel
 

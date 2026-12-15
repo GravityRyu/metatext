@@ -11,7 +11,7 @@ final class AnnouncementReactionCollectionViewCell: UICollectionViewCell {
 
         contentConfiguration = AnnouncementReactionContentConfiguration(viewModel: viewModel)
 
-        var backgroundConfiguration = UIBackgroundConfiguration.listPlainCell().updated(for: state)
+        var backgroundConfiguration = UIBackgroundConfiguration.listCell().updated(for: state)
 
         if !state.isHighlighted && !state.isSelected {
             backgroundConfiguration.backgroundColor = .clear

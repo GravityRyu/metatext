@@ -5,7 +5,7 @@ import PackageDescription
 let package = Package(
     name: "Secrets",
     platforms: [
-        .iOS(.v14),
+        .iOS("27.0"),
         .macOS(.v11)
     ],
     products: [
@@ -14,7 +14,7 @@ let package = Package(
             targets: ["Secrets"])
     ],
     dependencies: [
-        .package(path: "Keychain"),
+        .package(path: "../Keychain"),
         .package(name: "Base16", url: "https://github.com/metabolist/base16.git", .upToNextMajor(from: "1.0.0"))
     ],
     targets: [

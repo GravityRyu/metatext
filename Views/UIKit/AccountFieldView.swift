@@ -175,15 +175,7 @@ final class AccountFieldView: UIView {
                     name: String.localizedStringWithFormat(
                         NSLocalizedString("accessibility.activate-link-%@", comment: ""),
                         mutableValue.attributedSubstring(from: range).string)) { [weak self] _ in
-                    guard let valueTextView = self?.valueTextView else { return false }
-
-                    _ = valueTextView.delegate?.textView?(
-                        valueTextView,
-                        shouldInteractWith: url,
-                        in: range,
-                        interaction: .invokeDefaultAction)
-
-                    return true
+                    self?.valueTextView.activateLink(url) ?? false
                 })
         }
 
