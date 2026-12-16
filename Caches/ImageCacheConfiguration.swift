@@ -83,6 +83,7 @@ final class AvatarImageView: SDAnimatedImageView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
+
         if window != nil {
             if attemptedRecovery {
                 retryAfterCooldown()
@@ -151,34 +152,38 @@ final class AvatarImageView: SDAnimatedImageView {
         // Share the original bytes between profiles, timelines and prefetch. In SDWebImage 5.13,
         // a coalesced first-frame decode can otherwise replace the original bytes in the disk cache.
         operation = manager.loadImage(
-            with: url, options: options, context: Self.animatedContext, progress: nil) {
-                [weak self] image, data, error, _, finished, _ in
-                guard finished else { return }
+            with: url,
+            options: options,
+            context: Self.animatedContext,
+            progress: nil) { [weak self] image, data, error, _, finished, _ in
+            guard finished else { return }
 
-                if animates, let image, image.sd_isAnimated, !(image is SDAnimatedImage), let data {
-                    // A legacy or non-avatar prefetch can have stored a UIKit animated image.
-                    DispatchQueue.global(qos: .userInitiated).async {
-                        let animated = SDAnimatedImage(data: data, scale: image.scale) ?? image
-                        DispatchQueue.main.async {
-                            self?.display(image: animated, from: url, id: id)
-                        }
+            if animates, let image, image.sd_isAnimated, !(image is SDAnimatedImage), let data {
+                // A legacy or non-avatar prefetch can have stored a UIKit animated image.
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let animated = SDAnimatedImage(data: data, scale: image.scale) ?? image
+                    DispatchQueue.main.async {
+                        self?.display(image: animated, from: url, id: id)
                     }
-                    return
                 }
+                return
+            }
 
-                DispatchQueue.main.async {
-                    guard let self, self.loadID == id else { return }
+            DispatchQueue.main.async {
+                guard let self, self.loadID == id else { return }
 
-                    self.operation = nil
-                    if let image {
-                        self.display(image: animates ? image : Self.firstFrame(of: image), from: url, id: id)
-                    } else {
-                        self.recordFailure(error, for: url, isRetry: isRetry)
-                        self.load(urls[urls.index(after: index)...],
-                                  animates: animates, isRetry: isRetry, id: id)
-                    }
+                self.operation = nil
+                if let image {
+                    self.display(image: animates ? image : Self.firstFrame(of: image), from: url, id: id)
+                } else {
+                    self.recordFailure(error, for: url, isRetry: isRetry)
+                    self.load(urls[urls.index(after: index)...],
+                              animates: animates,
+                              isRetry: isRetry,
+                              id: id)
                 }
             }
+        }
     }
 
     private func display(image: UIImage, from url: URL, id: UUID) {
@@ -191,9 +196,11 @@ final class AvatarImageView: SDAnimatedImageView {
 
     private static func firstFrame(of image: UIImage) -> UIImage {
         if let firstFrame = image.images?.first { return firstFrame }
+
         if image is SDAnimatedImage, let cgImage = image.cgImage {
             return UIImage(cgImage: cgImage, scale: image.scale, orientation: image.imageOrientation)
         }
+
         return image
     }
 
@@ -245,6 +252,7 @@ final class AvatarImageView: SDAnimatedImageView {
             Self.recoveryCooldown.setObject(NSNumber(value: ProcessInfo.processInfo.systemUptime + 30),
                                             forKey: url as NSURL)
         }
+
         guard let error = error as NSError? else { return }
 
         if let status = error.userInfo[SDWebImageErrorDownloadStatusCodeKey] as? Int {
@@ -263,7 +271,8 @@ final class AvatarImageView: SDAnimatedImageView {
                 break
             }
         } else if error.domain == SDWebImageErrorDomain {
-            if error.code == SDWebImageError.blackListed.rawValue || error.code == SDWebImageError.badImageData.rawValue {
+            if error.code == SDWebImageError.blackListed.rawValue
+                || error.code == SDWebImageError.badImageData.rawValue {
                 retryableURLs.insert(url)
             }
         }

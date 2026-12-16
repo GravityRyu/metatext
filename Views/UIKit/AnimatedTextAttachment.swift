@@ -40,6 +40,7 @@ final class AnimatedTextAttachment: NSTextAttachment {
                         characterIndex charIndex: Int) -> UIImage? {
         animationLayoutManager = textContainer?.layoutManager as? AnimatingLayoutManager
         characterIndex = charIndex
+
         if !startedAnimating, player != nil, ownerIsVisible {
             startedAnimating = true
             DispatchQueue.main.async { [weak self] in
@@ -58,25 +59,36 @@ final class AnimatedTextAttachment: NSTextAttachment {
 
 private extension AnimatedTextAttachment {
     var ownerIsVisible: Bool {
-        guard let owner, let window = owner.window, let text = owner.emojiAttributedText,
-              let characterIndex, characterIndex >= 0, characterIndex < text.length,
-              let activeAttachment = text.attribute(.attachment, at: characterIndex, effectiveRange: nil)
-                as? AnimatedTextAttachment, activeAttachment === self,
-              owner.convert(owner.bounds, to: window).intersects(window.bounds) else { return false }
+        guard let owner,
+              let window = owner.window,
+              let text = owner.emojiAttributedText,
+              let characterIndex,
+              characterIndex >= 0,
+              characterIndex < text.length,
+              let activeAttachment = text.attribute(
+                .attachment, at: characterIndex, effectiveRange: nil) as? AnimatedTextAttachment,
+              activeAttachment === self,
+              owner.convert(owner.bounds, to: window).intersects(window.bounds)
+        else { return false }
 
         var view: UIView? = owner
         while let current = view {
             guard !current.isHidden, current.alpha > 0.01 else { return false }
             view = current.superview
         }
+
         return true
     }
 
     func load(url: URL, fallbackURL: URL?, animate: Bool) {
         let options: SDWebImageOptions = animate ? [] : .decodeFirstFrameOnly
         let context: [SDWebImageContextOption: Any]? = animate ? [.animatedImageClass: SDAnimatedImage.self] : nil
-        request = SDWebImageManager.shared.loadImage(with: url, options: options, context: context, progress: nil) {
-            [weak self] image, _, _, _, finished, _ in
+
+        request = SDWebImageManager.shared.loadImage(
+            with: url,
+            options: options,
+            context: context,
+            progress: nil) { [weak self] image, _, _, _, finished, _ in
             guard finished else { return }
 
             // A cache hit can finish before the caller assigns the attributed string to the view.

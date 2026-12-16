@@ -35,6 +35,7 @@ final class AccountHeaderView: UIView {
     let followersButton = UIButton()
     let segmentedControl = UISegmentedControl()
     let unavailableLabel = UILabel()
+
     private let accountSpacer = UIView()
     private let statisticsSpacer = UIView()
     private let collectionMenuButton = UIButton(type: .system)
@@ -46,6 +47,7 @@ final class AccountHeaderView: UIView {
     var viewModel: ProfileViewModel {
         didSet {
             avatarImageView.setAvatar(viewModel.accountViewModel?.avatarRequest(profile: true))
+
             if let accountViewModel = viewModel.accountViewModel {
                 headerImageView.sd_setImage(with: accountViewModel.headerURL) { [weak self] image, _, _, _ in
                     if let image = image, image.size != Self.missingHeaderImageSize {
@@ -310,7 +312,8 @@ private extension AccountHeaderView {
     }()
 
     func updateRelationshipLayout(contentWidth: CGFloat, accessibilityLayout: Bool) {
-        let visibleButtons = relationshipButtonsStackView.arrangedSubviews.compactMap { $0 as? UIButton }
+        let visibleButtons = relationshipButtonsStackView.arrangedSubviews
+            .compactMap { $0 as? UIButton }
             .filter { !$0.isHidden }
         let titleButton = followButton.isHidden ? unfollowButton : followButton
         let hasVisibleTitle = !relationshipButtonsStackView.isHidden && !titleButton.isHidden
@@ -325,7 +328,8 @@ private extension AccountHeaderView {
         let availableWidth = contentWidth - Self.avatarBackgroundDimension - .defaultSpacing
         let availableHeight = Self.avatarBackgroundDimension / 2 - .compactSpacing * 2
         let stackBelowAvatar = !relationshipButtonsStackView.isHidden
-            && (accessibilityLayout || otherWidth + titleWidth + .compactSpacing > availableWidth
+            && (accessibilityLayout
+                || otherWidth + titleWidth + .compactSpacing > availableWidth
                 || actionHeight > availableHeight)
 
         if hasVisibleTitle {
@@ -347,6 +351,7 @@ private extension AccountHeaderView {
         guard let configuration = button.configuration, let label = button.titleLabel else {
             return .minimumButtonDimension
         }
+
         let titleWidth = label.sizeThatFits(UIView.layoutFittingExpandedSize).width
         let imageWidth = button.imageView?.intrinsicContentSize.width ?? 0
         let insets = configuration.contentInsets
@@ -364,6 +369,7 @@ private extension AccountHeaderView {
 
     func updateFonts() {
         updateRelationshipSymbols()
+
         let nameFont = UIFont.preferredFont(forTextStyle: .headline, compatibleWith: traitCollection)
         displayNameLabel.font = nameFont
         if let name = displayNameLabel.attributedText?.mutableCopy() as? NSMutableAttributedString {
@@ -385,10 +391,13 @@ private extension AccountHeaderView {
 
     func updateRelationshipSymbols() {
         let compactConfiguration = UIImage.SymbolConfiguration.inlineAction(
-            compatibleWith: traitCollection, scale: .small)
+            compatibleWith: traitCollection,
+            scale: .small)
+
         for button in [directMessageButton, followButton, unfollowButton] {
             button.configuration?.preferredSymbolConfigurationForImage = compactConfiguration
         }
+
         let bellConfiguration = UIImage.SymbolConfiguration.inlineAction(compatibleWith: traitCollection)
         notifyButton.configuration?.preferredSymbolConfigurationForImage = bellConfiguration
         unnotifyButton.configuration?.preferredSymbolConfigurationForImage = bellConfiguration
@@ -426,12 +435,15 @@ private extension AccountHeaderView {
         let selectedCollection = viewModel.collection
         segmentedControl.selectedSegmentIndex = ProfileCollection.allCases.firstIndex(of: selectedCollection) ?? 0
         collectionMenuButton.configuration?.title = selectedCollection.title(statusWord: statusWord)
-        collectionMenuButton.menu = UIMenu(options: .singleSelection, children: ProfileCollection.allCases.map { collection in
-            UIAction(title: collection.title(statusWord: statusWord),
-                     state: collection == selectedCollection ? .on : .off) { [weak self] _ in
-                self?.selectCollection(collection)
-            }
-        })
+        collectionMenuButton.menu = UIMenu(
+            options: .singleSelection,
+            children: ProfileCollection.allCases.map { collection in
+                UIAction(
+                    title: collection.title(statusWord: statusWord),
+                    state: collection == selectedCollection ? .on : .off) { [weak self] _ in
+                    self?.selectCollection(collection)
+                }
+            })
     }
 
     // swiftlint:disable:next function_body_length
@@ -440,6 +452,7 @@ private extension AccountHeaderView {
         let identityStackView = UIStackView()
         let tabsStackView = UIStackView(arrangedSubviews: [segmentedControl, collectionMenuButton])
         let sideMargin = Self.minimumSideMargin
+
         insetsLayoutMarginsFromSafeArea = false
         directionalLayoutMargins = .init(top: 0, leading: sideMargin, bottom: 0, trailing: sideMargin)
 
@@ -635,7 +648,6 @@ private extension AccountHeaderView {
         joinedLabel.textColor = .secondaryLabel
 
         statusCountJoinedStackView.addArrangedSubview(statisticsSpacer)
-
 
         identityStackView.addArrangedSubview(fieldsStackView)
         fieldsStackView.axis = .vertical

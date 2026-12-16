@@ -8,6 +8,7 @@ extension NSMutableAttributedString {
     func insert(emojis: [Emoji], view: UIView & EmojiInsertable, identityContext: IdentityContext) {
         let source = string
         let animate = identityContext.appPreferences.animateCustomEmojis
+
         for (range, emoji) in Emoji.matches(in: self, emojis: emojis).reversed() {
             let attachment = AnimatedTextAttachment(token: (source as NSString).substring(with: range), owner: view)
             replaceCharacters(in: range, with: "\u{FFFC}")

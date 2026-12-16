@@ -7,8 +7,10 @@ import ViewModels
 
 final class StatusBodyView: UIView {
     private static let spoilerButtonInsets = NSDirectionalEdgeInsets(
-        top: .defaultSpacing, leading: .defaultSpacing * 2,
-        bottom: .defaultSpacing, trailing: .defaultSpacing * 2)
+        top: .defaultSpacing,
+        leading: .defaultSpacing * 2,
+        bottom: .defaultSpacing,
+        trailing: .defaultSpacing * 2)
 
     let spoilerTextLabel = AnimatedAttachmentLabel()
     let toggleShowContentButton: UIButton = {
@@ -152,7 +154,8 @@ extension StatusBodyView {
         if status.displayStatus.spoilerText.isEmpty {
             height += contentHeight
         } else {
-            let showsContent = configuration.showContentToggled != identityContext.identity.preferences.readingExpandSpoilers
+            let showsContent = configuration.showContentToggled
+                != identityContext.identity.preferences.readingExpandSpoilers
             height += status.displayStatus.spoilerText.height(width: width, font: contentFont)
 
             if isReadOnlyPreview {
@@ -166,7 +169,8 @@ extension StatusBodyView {
                 let titleHeight = Self.spoilerButtonTitle(showsContent: showsContent).height(
                     width: max(1, width - buttonInsets.leading - buttonInsets.trailing),
                     font: .preferredFont(forTextStyle: .headline))
-                height += .defaultSpacing + max(.minimumButtonDimension, titleHeight + buttonInsets.top + buttonInsets.bottom)
+                height += .defaultSpacing
+                    + max(.minimumButtonDimension, titleHeight + buttonInsets.top + buttonInsets.bottom)
             }
 
             if showsContent {
@@ -197,7 +201,7 @@ extension StatusBodyView {
            !forceShowContent {
             accessibilityAttributedLabel.append(NSAttributedString(string: Self.contentWarningTitle))
             accessibilityAttributedLabel.appendWithSeparator(spoilerText)
-        } else if (!contentTextView.isHidden || forceShowContent), let content = contentTextView.attributedText {
+        } else if !contentTextView.isHidden || forceShowContent, let content = contentTextView.attributedText {
             accessibilityAttributedLabel.append(content)
         }
 

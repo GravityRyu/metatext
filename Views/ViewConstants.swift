@@ -115,9 +115,11 @@ enum ContentCardStyle {
             layer.cornerCurve = .continuous
             updateStroke()
 
-            registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitUserInterfaceLevel.self,
-                                     UITraitDisplayScale.self, UITraitAccessibilityContrast.self]) {
-                (view: CardBackgroundView, _) in view.updateStroke()
+            registerForTraitChanges([UITraitUserInterfaceStyle.self,
+                                     UITraitUserInterfaceLevel.self,
+                                     UITraitDisplayScale.self,
+                                     UITraitAccessibilityContrast.self]) { (view: CardBackgroundView, _) in
+                view.updateStroke()
             }
         }
 

@@ -48,7 +48,8 @@ final class AttachmentsView: UIView {
 
             aspectRatioConstraint?.isActive = false
             aspectRatioConstraint = widthAnchor.constraint(
-                equalTo: heightAnchor, multiplier: Self.galleryAspectRatio(attachments: attachments))
+                equalTo: heightAnchor,
+                multiplier: Self.galleryAspectRatio(attachments: attachments))
             aspectRatioConstraint?.priority = .justBelowMax
             aspectRatioConstraint?.isActive = true
 

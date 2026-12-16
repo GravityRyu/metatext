@@ -65,8 +65,9 @@ public extension AccountViewModel {
 
     func avatarRequest(profile: Bool = false) -> Account.AvatarRequest {
         let preference = identityContext.appPreferences.animateAvatars
-        return accountService.account.avatarRequest(animates: preference == .everywhere
-                                                    || (preference == .profiles && profile))
+
+        return accountService.account.avatarRequest(
+            animates: preference == .everywhere || (preference == .profiles && profile))
     }
 
     func urlSelected(_ url: URL) {

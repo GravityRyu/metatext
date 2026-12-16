@@ -136,11 +136,13 @@ private extension Status {
         urls.media.formUnion(displayStatus.emojis.map {
             (identityContext.appPreferences.animateCustomEmojis ? $0.url : $0.staticUrl).url
         })
+
         if reblog != nil,
-           let rebloggerAvatarURL = AvatarImageView.prefetchURL(for: account.avatarRequest(
-                animates: identityContext.appPreferences.animateAvatars == .everywhere)) {
+           let rebloggerAvatarURL = AvatarImageView.prefetchURL(
+               for: account.avatarRequest(animates: identityContext.appPreferences.animateAvatars == .everywhere)) {
             urls.avatars.insert(rebloggerAvatarURL)
         }
+
         return urls
     }
 }

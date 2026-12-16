@@ -20,8 +20,11 @@ final class ExploreSectionHeaderView: UICollectionReusableView {
 private extension ExploreSectionHeaderView {
     func initialSetup() {
         backgroundColor = .clear
-        directionalLayoutMargins = .init(top: .defaultSpacing, leading: ContentCardStyle.margins.leading,
-                                         bottom: .compactSpacing, trailing: ContentCardStyle.margins.trailing)
+        directionalLayoutMargins = .init(
+            top: .defaultSpacing,
+            leading: ContentCardStyle.margins.leading,
+            bottom: .compactSpacing,
+            trailing: ContentCardStyle.margins.trailing)
 
         addSubview(label)
         label.translatesAutoresizingMaskIntoConstraints = false

@@ -164,7 +164,8 @@ private extension CompositionView {
                 }])
         removeButton.setContentHuggingPriority(.required, for: .horizontal)
         removeButton.setContentCompressionResistancePriority(.required, for: .horizontal)
-        let minimumRemoveWidth = removeButton.widthAnchor.constraint(greaterThanOrEqualToConstant: .minimumButtonDimension)
+        let minimumRemoveWidth = removeButton.widthAnchor.constraint(
+            greaterThanOrEqualToConstant: .minimumButtonDimension)
         minimumRemoveWidth.priority = .justBelowMax
 
         let threadGutter = UILayoutGuide()

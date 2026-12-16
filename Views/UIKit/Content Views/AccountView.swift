@@ -88,7 +88,8 @@ private extension AccountView {
         metadataStackView.axis = .vertical
         metadataStackView.spacing = .compactSpacing
 
-        let headerStackView = UIStackView(arrangedSubviews: [avatarImageView, metadataStackView, accountActionsStackView])
+        let headerStackView = UIStackView(
+            arrangedSubviews: [avatarImageView, metadataStackView, accountActionsStackView])
         headerStackView.alignment = .center
         headerStackView.spacing = .defaultSpacing
 
@@ -213,7 +214,7 @@ private extension AccountView {
         rejectFollowRequestButton.setPreferredSymbolConfiguration(configuration, forImageIn: .normal)
     }
 
-    // swiftlint:disable:next function_body_length cyclomatic_complexity
+    // swiftlint:disable:next function_body_length
     func applyAccountConfiguration() {
         let viewModel = accountConfiguration.viewModel
 
@@ -357,11 +358,13 @@ enum AccountModerationActions {
         return [
             UIAction(
                 title: relationship.muting
-                    ? NSLocalizedString("account.unmute", comment: "") : NSLocalizedString("account.mute", comment: ""),
+                    ? NSLocalizedString("account.unmute", comment: "")
+                    : NSLocalizedString("account.mute", comment: ""),
                 image: UIImage(systemName: relationship.muting ? "speaker" : "speaker.slash")) { _ in toggleMute() },
             UIAction(
                 title: relationship.blocking
-                    ? NSLocalizedString("account.unblock", comment: "") : NSLocalizedString("account.block", comment: ""),
+                    ? NSLocalizedString("account.unblock", comment: "")
+                    : NSLocalizedString("account.block", comment: ""),
                 image: UIImage(systemName: "slash.circle"),
                 attributes: .destructive) { _ in toggleBlock() }
         ]

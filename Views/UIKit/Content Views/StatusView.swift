@@ -66,8 +66,10 @@ final class StatusView: UIView {
     init(configuration: StatusContentConfiguration) {
         self.statusConfiguration = configuration
 
-        avatarWidthConstraint = avatarImageView.widthAnchor.constraint(equalToConstant: ContentCardStyle.avatarDimension)
-        avatarHeightConstraint = avatarImageView.heightAnchor.constraint(equalToConstant: ContentCardStyle.avatarDimension)
+        avatarWidthConstraint = avatarImageView.widthAnchor.constraint(
+            equalToConstant: ContentCardStyle.avatarDimension)
+        avatarHeightConstraint = avatarImageView.heightAnchor.constraint(
+            equalToConstant: ContentCardStyle.avatarDimension)
         avatarHeightConstraint.priority = .justBelowMax
 
         super.init(frame: .zero)
@@ -492,8 +494,10 @@ private extension StatusView {
             avatarHeightConstraint,
             avatarImageView.topAnchor.constraint(equalTo: avatarContainerView.topAnchor),
             avatarImageView.leadingAnchor.constraint(equalTo: avatarContainerView.leadingAnchor),
-            rebloggerAvatarImageView.widthAnchor.constraint(equalTo: avatarContainerView.widthAnchor, multiplier: 0.5),
-            rebloggerAvatarImageView.heightAnchor.constraint(equalTo: avatarContainerView.heightAnchor, multiplier: 0.5),
+            rebloggerAvatarImageView.widthAnchor.constraint(
+                equalTo: avatarContainerView.widthAnchor, multiplier: 0.5),
+            rebloggerAvatarImageView.heightAnchor.constraint(
+                equalTo: avatarContainerView.heightAnchor, multiplier: 0.5),
             rebloggerAvatarImageView.trailingAnchor.constraint(equalTo: avatarContainerView.trailingAnchor),
             rebloggerAvatarImageView.bottomAnchor.constraint(equalTo: avatarContainerView.bottomAnchor),
             avatarButton.leadingAnchor.constraint(equalTo: avatarImageView.leadingAnchor),

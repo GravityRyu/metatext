@@ -136,8 +136,9 @@ final class TouchFallthroughTextView: UITextView, EmojiInsertable {
 
         var urlRect = CGRect.zero
 
-        let glyphRange = layoutManager.glyphRange(forCharacterRange: NSRange(location: min, length: max - min),
-                                                   actualCharacterRange: nil)
+        let glyphRange = layoutManager.glyphRange(
+            forCharacterRange: NSRange(location: min, length: max - min),
+            actualCharacterRange: nil)
         layoutManager.enumerateEnclosingRects(
             forGlyphRange: glyphRange,
             withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0),

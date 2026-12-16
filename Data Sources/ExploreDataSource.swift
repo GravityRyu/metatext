@@ -73,7 +73,10 @@ final class ExploreDataSource: UICollectionViewDiffableDataSource<ExploreViewMod
         viewModel.$loading.removeDuplicates().dropFirst().filter { !$0 }
             .sink { [weak self, weak viewModel] _ in
                 guard let viewModel else { return }
-                self?.update(tags: viewModel.trends, instanceViewModel: viewModel.instanceViewModel, refreshInstance: true)
+
+                self?.update(tags: viewModel.trends,
+                             instanceViewModel: viewModel.instanceViewModel,
+                             refreshInstance: true)
             }
             .store(in: &cancellables)
     }
@@ -97,6 +100,7 @@ private extension ExploreDataSource {
         }
 
         let instance = instanceViewModel?.instance
+
         if let instance {
             newsnapshot.appendSections([.instance])
             newsnapshot.appendItems([.instance], toSection: .instance)
@@ -109,6 +113,7 @@ private extension ExploreDataSource {
                 newsnapshot.appendItems([.profileDirectory], toSection: .instance)
             }
         }
+
         presentedInstance = instance
 
         let wasEmpty = self.snapshot().itemIdentifiers.isEmpty

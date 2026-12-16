@@ -19,7 +19,6 @@ final class PollOptionButton: UIView {
     private let image: UIImage?
     private let selectedImage: UIImage?
 
-    // swiftlint:disable:next function_body_length
     init(title: String, emojis: [Emoji], multipleSelection: Bool, identityContext: IdentityContext) {
         image = PollSelectionMark.image(multipleSelection: multipleSelection, selected: false)
         selectedImage = PollSelectionMark.image(multipleSelection: multipleSelection, selected: true)

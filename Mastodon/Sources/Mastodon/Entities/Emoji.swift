@@ -21,16 +21,19 @@ public extension Emoji {
 
     static func forStatus(_ status: Status, ownAccountID: Account.Id?, localCatalog: [String: Emoji]) -> [Emoji] {
         let displayed = status.displayStatus
+
         guard displayed.account.id == ownAccountID, !localCatalog.isEmpty else { return displayed.emojis }
 
         var resolved = displayed.emojis
         var known = Set(resolved.map(\.shortcode))
+
         for text in [displayed.content.attributed, NSAttributedString(string: displayed.spoilerText)] {
             for (_, emoji) in matchingTokens(in: text, catalog: localCatalog)
                 where !emoji.shortcode.contains("@") && known.insert(emoji.shortcode).inserted {
                 resolved.append(emoji)
             }
         }
+
         return resolved
     }
 
@@ -48,13 +51,17 @@ public extension Emoji {
                let emoji = catalog[String(string[scalars.index(after: start)..<index])] {
                 let range = NSRange(start..<scalars.index(after: index), in: string)
                 var isLiteral = false
+
                 text.enumerateAttributes(in: range) { attributes, _, stop in
                     if attributes[.link] != nil || attributes[.mastodonCode] != nil || attributes[.attachment] != nil {
                         isLiteral = true
                         stop.pointee = true
                     }
                 }
-                if !isLiteral { matches.append((range, emoji)) }
+
+                if !isLiteral {
+                    matches.append((range, emoji))
+                }
                 openingColon = nil
             } else {
                 openingColon = index
@@ -112,6 +119,7 @@ private extension Emoji {
 
         init(from decoder: Decoder) {
             let container = try? decoder.container(keyedBy: CodingKeys.self)
+
             shortcode = try? container?.decode(String.self, forKey: .shortcode)
             staticUrl = try? container?.decode(String.self, forKey: .staticUrl)
             url = try? container?.decode(String.self, forKey: .url)

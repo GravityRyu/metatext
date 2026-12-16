@@ -34,11 +34,13 @@ final class AddIdentityViewController: UIViewController {
     private let whatIsMastodonVideoView: WKWebView
     private let getStartedButton = UIButton.prominentCapsule()
     private var cancellables = Set<AnyCancellable>()
-    private lazy var compactFormWidth = stackView.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor)
+    private lazy var compactFormWidth = stackView.widthAnchor.constraint(
+        equalTo: scrollView.frameLayoutGuide.widthAnchor)
     private lazy var regularFormWidth = {
         let margins = ContentCardStyle.margins
-        let constraint = stackView.widthAnchor.constraint(equalTo: scrollView.readableContentGuide.widthAnchor,
-                                                         constant: margins.leading + margins.trailing)
+        let constraint = stackView.widthAnchor.constraint(
+            equalTo: scrollView.readableContentGuide.widthAnchor,
+            constant: margins.leading + margins.trailing)
         constraint.priority = .justBelowMax
         return constraint
     }()
@@ -69,6 +71,7 @@ final class AddIdentityViewController: UIViewController {
         setupViewHierarchy()
         setupConstraints()
         updateFormWidth()
+
         registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (controller: AddIdentityViewController, _) in
             controller.updateFormWidth()
         }
@@ -233,6 +236,7 @@ private extension AddIdentityViewController {
         instanceImageViewWidthConstraint.priority = .justBelowMax
         let serverMargins = serverGroupView.layoutMarginsGuide
         let mastodonMargins = whatIsMastodonBackgroundView.layoutMarginsGuide
+
         // A hidden section receives a zero height from the containing stack.
         let mastodonBottom = whatIsMastodonStackView.bottomAnchor.constraint(equalTo: mastodonMargins.bottomAnchor)
         mastodonBottom.priority = .defaultHigh
@@ -266,6 +270,7 @@ private extension AddIdentityViewController {
 
     func updateFormWidth() {
         let isRegular = traitCollection.horizontalSizeClass == .regular
+
         compactFormWidth.isActive = !isRegular
         regularFormWidth.isActive = isRegular
     }

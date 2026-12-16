@@ -23,7 +23,9 @@ extension EmojiInsertable {
         var attributes = text.attributes(at: range.location, effectiveRange: nil)
         attributes.removeValue(forKey: .attachment)
         let restored = NSMutableAttributedString(attributedString: text)
-        restored.replaceCharacters(in: range, with: NSAttributedString(string: attachment.token, attributes: attributes))
+        restored.replaceCharacters(
+            in: range,
+            with: NSAttributedString(string: attachment.token, attributes: attributes))
         emojiAttributedText = restored
     }
 }

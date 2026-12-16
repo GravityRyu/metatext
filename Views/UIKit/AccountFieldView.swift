@@ -9,6 +9,7 @@ final class AccountFieldView: UIView {
     let nameLabel = AnimatedAttachmentLabel()
     let valueTextView = TouchFallthroughTextView()
     let checkButton = UIButton()
+
     private let columns = UIStackView()
     private var nameWidthConstraint: NSLayoutConstraint?
     private var valueLeadingConstraint: NSLayoutConstraint?
@@ -123,7 +124,9 @@ final class AccountFieldView: UIView {
             columns.bottomAnchor.constraint(equalTo: bottomAnchor),
             nameLabel.leadingAnchor.constraint(equalTo: nameBackgroundView.leadingAnchor),
             nameLabel.trailingAnchor.constraint(equalTo: nameBackgroundView.trailingAnchor, constant: -.defaultSpacing),
-            nameLabel.topAnchor.constraint(greaterThanOrEqualTo: nameBackgroundView.topAnchor, constant: .defaultSpacing),
+            nameLabel.topAnchor.constraint(
+                greaterThanOrEqualTo: nameBackgroundView.topAnchor,
+                constant: .defaultSpacing),
             nameLabel.centerYAnchor.constraint(equalTo: nameBackgroundView.centerYAnchor),
             valueStackView.trailingAnchor.constraint(equalTo: valueBackgroundView.trailingAnchor),
             valueStackView.topAnchor.constraint(

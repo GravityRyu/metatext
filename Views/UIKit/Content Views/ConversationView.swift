@@ -68,7 +68,6 @@ extension ConversationView: UIContentView {
 }
 
 private extension ConversationView {
-    // swiftlint:disable:next function_body_length
     func initialSetup() {
         let namesStackView = UIStackView(arrangedSubviews: [unreadIndicator, displayNamesLabel])
         namesStackView.spacing = .compactSpacing

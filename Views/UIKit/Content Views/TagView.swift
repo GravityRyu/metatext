@@ -88,7 +88,8 @@ private extension TagView {
         usageStackView.addArrangedSubview(lineChartView)
         usageStackView.addArrangedSubview(usageSpacer)
 
-        let chartAspectRatio = lineChartView.widthAnchor.constraint(equalTo: lineChartView.heightAnchor, multiplier: 16 / 9)
+        let chartAspectRatio = lineChartView.widthAnchor.constraint(
+            equalTo: lineChartView.heightAnchor, multiplier: 16 / 9)
         chartAspectRatio.priority = .justBelowMax
         let chartHeight = lineChartView.heightAnchor.constraint(equalToConstant: 28)
         chartHeight.priority = .justBelowMax

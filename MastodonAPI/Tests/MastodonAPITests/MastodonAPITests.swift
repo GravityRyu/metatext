@@ -216,7 +216,8 @@ final class MastodonAPITests: XCTestCase {
 
         var ownBoost = local
         ownBoost["reblog"] = remote
-        XCTAssertTrue(Emoji.forStatus(try decode(ownBoost), ownAccountID: accountID, localCatalog: localCatalog).isEmpty)
+        XCTAssertTrue(
+            Emoji.forStatus(try decode(ownBoost), ownAccountID: accountID, localCatalog: localCatalog).isEmpty)
 
         var remoteBoost = remote
         remoteBoost["reblog"] = local
@@ -230,74 +231,6 @@ final class MastodonAPITests: XCTestCase {
         XCTAssertEqual(preferred.first?.url.raw, specificURL)
     }
 
-    private func timelineWithMixedEmojis() throws -> [[String: Any]] {
-        var timeline = try XCTUnwrap(JSONSerialization.jsonObject(with: StubData.timeline) as? [[String: Any]])
-        let first = try XCTUnwrap(timeline.first)
-        XCTAssertGreaterThan(timeline.count, 1)
-
-        var account = try XCTUnwrap(first["account"] as? [String: Any])
-        account["emojis"] = mixedEmojis
-        var reblog = first
-        reblog["id"] = "reblogged-status"
-        reblog["account"] = account
-        reblog["reblog"] = NSNull()
-
-        timeline[0]["account"] = account
-        timeline[0]["emojis"] = mixedEmojis
-        timeline[0]["content"] = "<p>An unavailable emoji :blank: still has text.</p>"
-        timeline[0]["reblog"] = reblog
-        return timeline
-    }
-
-    private var mixedEmojis: [[String: Any]] {
-        let base = "https://example.invalid/emojis/"
-        return [
-            emoji("first", animated: base + "first.gif", staticImage: base + "first.png"),
-            emoji("blank", animated: "", staticImage: ""),
-            emoji("only_animated", animated: base + "only-animated.gif", staticImage: NSNull()),
-            emoji("missing", animated: nil, staticImage: nil),
-            emoji("null", animated: NSNull(), staticImage: NSNull()),
-            emoji("relative", animated: "/relative.gif", staticImage: "//example.invalid/relative.png"),
-            emoji("only_static", animated: nil, staticImage: base + "only-static.png"),
-            emoji("last", animated: base + "last.gif", staticImage: base + "last.png")
-        ]
-    }
-
-    private func emoji(_ shortcode: String, animated: Any?, staticImage: Any?) -> [String: Any] {
-        var emoji: [String: Any] = ["shortcode": shortcode, "visible_in_picker": true]
-        emoji["url"] = animated
-        emoji["static_url"] = staticImage
-        return emoji
-    }
-
-    private func assertMixedEmojisPreserved(in status: Status) throws {
-        XCTAssertEqual(status.content.raw, "<p>An unavailable emoji :blank: still has text.</p>")
-        XCTAssertTrue(status.content.attributed.string.contains(":blank:"))
-        assertMixedEmojisPreserved(status.emojis)
-        assertMixedEmojisPreserved(status.account.emojis)
-        let reblog = try XCTUnwrap(status.reblog)
-        XCTAssertEqual(reblog.id, "reblogged-status")
-        assertMixedEmojisPreserved(reblog.account.emojis)
-    }
-
-    private func assertMixedEmojisPreserved(_ emojis: [Emoji], file: StaticString = #filePath, line: UInt = #line) {
-        let base = "https://example.invalid/emojis/"
-        XCTAssertEqual(emojis.map(\.shortcode), ["first", "only_animated", "only_static", "last"], file: file, line: line)
-        XCTAssertEqual(emojis.map(\.url.raw), [
-            base + "first.gif", base + "only-animated.gif", base + "only-static.png", base + "last.gif"
-        ], file: file, line: line)
-        XCTAssertEqual(emojis.map(\.staticUrl.raw), [
-            base + "first.png", base + "only-animated.gif", base + "only-static.png", base + "last.png"
-        ], file: file, line: line)
-    }
-
-    private func emojiRoundTripEncoder() -> JSONEncoder {
-        let encoder = JSONEncoder()
-        encoder.keyEncodingStrategy = .convertToSnakeCase
-        encoder.dateEncodingStrategy = .iso8601
-        return encoder
-    }
-
     func testTrendingTagsFallsBackWhenModernEndpointReturnsNotFound() throws {
         let tags = try requestStubbedTrendingTags(host: "legacy.example.invalid")
 
@@ -308,17 +241,6 @@ final class MastodonAPITests: XCTestCase {
         XCTAssertThrowsError(try requestStubbedTrendingTags(host: "error.example.invalid")) { error in
             XCTAssertEqual((error as? APIError)?.error, "Trends unavailable")
         }
-    }
-
-    private func requestStubbedTrendingTags(host: String) throws -> [Tag] {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [TrendingTagsStub.self]
-        let session = URLSession(configuration: configuration)
-        defer { session.finishTasksAndInvalidate() }
-
-        let url = try XCTUnwrap(URL(string: "https://\(host)"))
-        let client = MastodonAPIClient(session: session, instanceURL: url)
-        return try response(client.requestTrendingTags())
     }
 
     /// Run against a disposable instance with two visible local public posts, one with
@@ -381,6 +303,88 @@ final class MastodonAPITests: XCTestCase {
 
         try exerciseInteractions(client, status: pollStatus)
         try exercisePosting(client, accountID: account.id)
+    }
+}
+
+private extension MastodonAPITests {
+    private func timelineWithMixedEmojis() throws -> [[String: Any]] {
+        var timeline = try XCTUnwrap(JSONSerialization.jsonObject(with: StubData.timeline) as? [[String: Any]])
+        let first = try XCTUnwrap(timeline.first)
+        XCTAssertGreaterThan(timeline.count, 1)
+
+        var account = try XCTUnwrap(first["account"] as? [String: Any])
+        account["emojis"] = mixedEmojis
+        var reblog = first
+        reblog["id"] = "reblogged-status"
+        reblog["account"] = account
+        reblog["reblog"] = NSNull()
+
+        timeline[0]["account"] = account
+        timeline[0]["emojis"] = mixedEmojis
+        timeline[0]["content"] = "<p>An unavailable emoji :blank: still has text.</p>"
+        timeline[0]["reblog"] = reblog
+        return timeline
+    }
+
+    private var mixedEmojis: [[String: Any]] {
+        let base = "https://example.invalid/emojis/"
+        return [
+            emoji("first", animated: base + "first.gif", staticImage: base + "first.png"),
+            emoji("blank", animated: "", staticImage: ""),
+            emoji("only_animated", animated: base + "only-animated.gif", staticImage: NSNull()),
+            emoji("missing", animated: nil, staticImage: nil),
+            emoji("null", animated: NSNull(), staticImage: NSNull()),
+            emoji("relative", animated: "/relative.gif", staticImage: "//example.invalid/relative.png"),
+            emoji("only_static", animated: nil, staticImage: base + "only-static.png"),
+            emoji("last", animated: base + "last.gif", staticImage: base + "last.png")
+        ]
+    }
+
+    private func emoji(_ shortcode: String, animated: Any?, staticImage: Any?) -> [String: Any] {
+        var emoji: [String: Any] = ["shortcode": shortcode, "visible_in_picker": true]
+        emoji["url"] = animated
+        emoji["static_url"] = staticImage
+        return emoji
+    }
+
+    private func assertMixedEmojisPreserved(in status: Status) throws {
+        XCTAssertEqual(status.content.raw, "<p>An unavailable emoji :blank: still has text.</p>")
+        XCTAssertTrue(status.content.attributed.string.contains(":blank:"))
+        assertMixedEmojisPreserved(status.emojis)
+        assertMixedEmojisPreserved(status.account.emojis)
+        let reblog = try XCTUnwrap(status.reblog)
+        XCTAssertEqual(reblog.id, "reblogged-status")
+        assertMixedEmojisPreserved(reblog.account.emojis)
+    }
+
+    private func assertMixedEmojisPreserved(_ emojis: [Emoji], file: StaticString = #filePath, line: UInt = #line) {
+        let base = "https://example.invalid/emojis/"
+        XCTAssertEqual(emojis.map(\.shortcode), ["first", "only_animated", "only_static", "last"],
+                       file: file, line: line)
+        XCTAssertEqual(emojis.map(\.url.raw), [
+            base + "first.gif", base + "only-animated.gif", base + "only-static.png", base + "last.gif"
+        ], file: file, line: line)
+        XCTAssertEqual(emojis.map(\.staticUrl.raw), [
+            base + "first.png", base + "only-animated.gif", base + "only-static.png", base + "last.png"
+        ], file: file, line: line)
+    }
+
+    private func emojiRoundTripEncoder() -> JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        encoder.dateEncodingStrategy = .iso8601
+        return encoder
+    }
+
+    private func requestStubbedTrendingTags(host: String) throws -> [Tag] {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [TrendingTagsStub.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.finishTasksAndInvalidate() }
+
+        let url = try XCTUnwrap(URL(string: "https://\(host)"))
+        let client = MastodonAPIClient(session: session, instanceURL: url)
+        return try response(client.requestTrendingTags())
     }
 
     private func exerciseInteractions(_ client: MastodonAPIClient, status: Status) throws {

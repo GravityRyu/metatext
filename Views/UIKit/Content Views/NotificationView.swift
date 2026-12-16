@@ -81,6 +81,7 @@ private extension NotificationView {
         let metadataStackView = UIStackView(arrangedSubviews: [eventStackView, accountLabel])
         metadataStackView.axis = .vertical
         metadataStackView.spacing = .compactSpacing
+
         metadataTimeStackView.spacing = .defaultSpacing
         metadataTimeStackView.addArrangedSubview(metadataStackView)
         metadataTimeStackView.addArrangedSubview(timeLabel)
@@ -88,6 +89,7 @@ private extension NotificationView {
         let headerStackView = UIStackView(arrangedSubviews: [avatarImageView, metadataTimeStackView])
         headerStackView.alignment = .center
         headerStackView.spacing = .defaultSpacing
+
         let containerStackView = UIStackView(arrangedSubviews: [headerStackView, bodyDivider, statusBodyView])
 
         addSubview(containerStackView)
@@ -236,7 +238,8 @@ private extension NotificationView {
         timeLabel.setInboxTimestamp(viewModel.time, accessibilityTime: viewModel.accessibilityTime)
         iconImageView.image = UIImage(systemName: viewModel.type.systemImageName)
 
-        let accessibilityAttributedLabel = typeLabel.attributedText.map(NSMutableAttributedString.init(attributedString:))
+        let accessibilityAttributedLabel = typeLabel.attributedText
+            .map(NSMutableAttributedString.init(attributedString:))
             ?? NSMutableAttributedString(string: typeLabel.text ?? "")
 
         if let accountText = accountLabel.attributedText {

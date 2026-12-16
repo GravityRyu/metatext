@@ -105,6 +105,7 @@ private extension LoadMoreView {
         let margins = layoutMarginsGuide
         let minimumHeight = heightAnchor.constraint(greaterThanOrEqualToConstant: .minimumButtonDimension * 2)
         minimumHeight.priority = .justBelowMax
+
         NSLayoutConstraint.activate([
             minimumHeight,
             leadingArrowImageView.leadingAnchor.constraint(equalTo: margins.leadingAnchor),

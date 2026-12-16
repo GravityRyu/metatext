@@ -77,6 +77,7 @@ public extension Account {
 
         public init(avatar: UnicodeURL?, avatarStatic: UnicodeURL?, animates: Bool) {
             self.animates = animates
+
             let animated = avatar.flatMap { AvatarURL.networkURL($0.raw) }?.url
             let still = avatarStatic.flatMap { AvatarURL.networkURL($0.raw) }?.url
             let first = animates ? animated : still
@@ -128,6 +129,7 @@ public struct AvatarURL: Codable, Hashable {
 
     static func networkURL(_ string: String) -> UnicodeURL? {
         let raw = string.trimmingCharacters(in: .whitespacesAndNewlines)
+
         guard raw.rangeOfCharacter(from: .controlCharacters) == nil,
               let url = URL(unicodeString: raw),
               let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",

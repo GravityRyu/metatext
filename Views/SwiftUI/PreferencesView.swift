@@ -45,11 +45,13 @@ private extension PreferencesView {
 
     var accountControls: some View {
         Section {
-            NavigationLink("preferences.filters", destination: FiltersView(
-                viewModel: .init(identityContext: viewModel.identityContext)))
+            NavigationLink("preferences.filters",
+                           destination: FiltersView(
+                            viewModel: .init(identityContext: viewModel.identityContext)))
             if viewModel.shouldShowNotificationTypePreferences {
-                NavigationLink("preferences.notification-types", destination: NotificationTypesPreferencesView(
-                    viewModel: .init(identityContext: viewModel.identityContext)))
+                NavigationLink("preferences.notification-types",
+                               destination: NotificationTypesPreferencesView(
+                                viewModel: .init(identityContext: viewModel.identityContext)))
             }
             Button("preferences.muted-users") {
                 rootViewModel.navigationViewModel?.navigateToMutedUsers()
@@ -97,7 +99,7 @@ private extension PreferencesView {
                        isOn: $viewModel.preferences.readingExpandSpoilers)
             }
             .disabled(viewModel.preferences.useServerPostingReadingPreferences
-                      && viewModel.identityContext.identity.authenticated)
+                        && viewModel.identityContext.identity.authenticated)
         } header: {
             if !hasAuthenticatedAccount {
                 Text(viewModel.identityContext.identity.handle)

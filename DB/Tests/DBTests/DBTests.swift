@@ -1,7 +1,7 @@
 // Copyright © 2020 Metabolist. All rights reserved.
 
-@testable import DB
 import Combine
+@testable import DB
 import Foundation
 import GRDB
 import Mastodon
@@ -92,10 +92,15 @@ final class DBTests: XCTestCase {
     func testCustomEmojiCatalogObservesUpdatesAndCanBeReadOfflineAfterReopen() throws {
         let root = try makeTemporaryDirectory()
         let id = UUID()
+
         func openStore() throws -> ContentDatabase {
-            try ContentDatabase(id: id, useHomeTimelineLastReadId: false,
-                                inMemory: false, sharedContainerURL: root, keychain: MockKeychain.self)
+            try ContentDatabase(id: id,
+                                useHomeTimelineLastReadId: false,
+                                inMemory: false,
+                                sharedContainerURL: root,
+                                keychain: MockKeychain.self)
         }
+
         let json = """
             [{"shortcode":"retired", "url":"https://example.invalid/retired.gif", "visible_in_picker":false}]
             """
@@ -143,8 +148,11 @@ final class DBTests: XCTestCase {
         func openStores() throws -> (IdentityDatabase, ContentDatabase) {
             let identities = try IdentityDatabase(
                 inMemory: false, sharedContainerURL: root, keychain: MockKeychain.self)
-            let content = try ContentDatabase(id: id, useHomeTimelineLastReadId: false,
-                                             inMemory: false, sharedContainerURL: root, keychain: MockKeychain.self)
+            let content = try ContentDatabase(id: id,
+                                              useHomeTimelineLastReadId: false,
+                                              inMemory: false,
+                                              sharedContainerURL: root,
+                                              keychain: MockKeychain.self)
             return (identities, content)
         }
 

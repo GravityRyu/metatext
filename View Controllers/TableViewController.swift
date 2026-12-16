@@ -93,10 +93,12 @@ class TableViewController: UITableViewController {
         newItemsButton.translatesAutoresizingMaskIntoConstraints = false
         newItemsButton.alpha = 0
 
-        newItemsButtonHiddenConstraint = newItemsButton.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
+        newItemsButtonHiddenConstraint = newItemsButton.bottomAnchor.constraint(
+            equalTo: view.safeAreaLayoutGuide.topAnchor)
         newItemsButtonHiddenConstraint?.isActive = true
-        newItemsButtonVisibleConstraint = newItemsButton.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor,
-                                                                          constant: .defaultSpacing)
+        newItemsButtonVisibleConstraint = newItemsButton.topAnchor.constraint(
+            equalTo: view.safeAreaLayoutGuide.topAnchor,
+            constant: .defaultSpacing)
 
         NSLayoutConstraint.activate([
             webfingerIndicatorView.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
@@ -451,6 +453,7 @@ extension TableViewController: ComposeClearanceAdjusting {
         guard isViewLoaded else { return }
 
         let composeInset: CGFloat
+
         if let navigation = tabBarController as? MainNavigationViewController, !(viewModel is SearchViewModel) {
             composeInset = navigation.composeClearance(for: tableView)
         } else {
@@ -707,7 +710,7 @@ private extension TableViewController {
         }
     }
 
-    // swiftlint:disable:next cyclomatic_complexity function_body_length
+    // swiftlint:disable:next cyclomatic_complexity
     func handle(event: CollectionItemEvent) {
         switch event {
         case .ignorableOutput:
