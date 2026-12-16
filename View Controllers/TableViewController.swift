@@ -384,9 +384,12 @@ extension TableViewController: NavigationHandling {
 extension TableViewController: UITableViewDataSourcePrefetching {
     func tableView(_ tableView: UITableView, prefetchRowsAt indexPaths: [IndexPath]) {
         let urls = indexPaths.compactMap(dataSource.itemIdentifier(for:))
-            .reduce(Set<URL>()) { $0.union($1.mediaPrefetchURLs(identityContext: viewModel.identityContext)) }
+            .reduce(into: ImagePrefetchURLs()) {
+                $0.formUnion($1.mediaPrefetchURLs(identityContext: viewModel.identityContext))
+            }
 
-        SDWebImagePrefetcher.shared.prefetchURLs(Array(urls))
+        AvatarImageView.prefetch(Array(urls.avatars))
+        SDWebImagePrefetcher.shared.prefetchURLs(Array(urls.media.subtracting(urls.avatars)))
     }
 }
 

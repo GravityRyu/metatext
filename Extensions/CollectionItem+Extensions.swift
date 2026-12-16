@@ -4,6 +4,16 @@ import Mastodon
 import UIKit
 import ViewModels
 
+struct ImagePrefetchURLs {
+    var avatars = Set<URL>()
+    var media = Set<URL>()
+
+    mutating func formUnion(_ other: Self) {
+        avatars.formUnion(other.avatars)
+        media.formUnion(other.media)
+    }
+}
+
 extension CollectionItem {
     static let cellClasses = [
         StatusTableViewCell.self,
@@ -70,7 +80,7 @@ extension CollectionItem {
     }
 
     @MainActor
-    func mediaPrefetchURLs(identityContext: IdentityContext) -> Set<URL> {
+    func mediaPrefetchURLs(identityContext: IdentityContext) -> ImagePrefetchURLs {
         switch self {
         case let .status(status, _, _):
             return status.mediaPrefetchURLs(identityContext: identityContext)
@@ -85,25 +95,26 @@ extension CollectionItem {
 
             return urls
         case let .conversation(conversation):
-            return conversation.accounts.reduce(Set<URL>()) {
-                $0.union($1.mediaPrefetchURLs(identityContext: identityContext))
+            return conversation.accounts.reduce(into: ImagePrefetchURLs()) {
+                $0.formUnion($1.mediaPrefetchURLs(identityContext: identityContext))
             }
         default:
-            return []
+            return ImagePrefetchURLs()
         }
     }
 }
 
 private extension Account {
     @MainActor
-    func mediaPrefetchURLs(identityContext: IdentityContext) -> Set<URL> {
-        var urls = Set(emojis.map {
+    func mediaPrefetchURLs(identityContext: IdentityContext) -> ImagePrefetchURLs {
+        var urls = ImagePrefetchURLs()
+        urls.media.formUnion(emojis.map {
             (identityContext.appPreferences.animateCustomEmojis ? $0.url : $0.staticUrl).url
         })
 
         if let avatarURL = AvatarImageView.prefetchURL(
             for: avatarRequest(animates: identityContext.appPreferences.animateAvatars == .everywhere)) {
-            urls.insert(avatarURL)
+            urls.avatars.insert(avatarURL)
         }
 
         return urls
@@ -112,16 +123,16 @@ private extension Account {
 
 private extension Status {
     @MainActor
-    func mediaPrefetchURLs(identityContext: IdentityContext) -> Set<URL> {
+    func mediaPrefetchURLs(identityContext: IdentityContext) -> ImagePrefetchURLs {
         var urls = displayStatus.account.mediaPrefetchURLs(identityContext: identityContext)
-            .union(displayStatus.mediaAttachments.compactMap(\.previewUrl?.url))
-            .union(displayStatus.emojis.map {
-                (identityContext.appPreferences.animateCustomEmojis ? $0.url : $0.staticUrl).url
-            })
+        urls.media.formUnion(displayStatus.mediaAttachments.compactMap(\.previewUrl?.url))
+        urls.media.formUnion(displayStatus.emojis.map {
+            (identityContext.appPreferences.animateCustomEmojis ? $0.url : $0.staticUrl).url
+        })
         if reblog != nil,
            let rebloggerAvatarURL = AvatarImageView.prefetchURL(for: account.avatarRequest(
                 animates: identityContext.appPreferences.animateAvatars == .everywhere)) {
-            urls.insert(rebloggerAvatarURL)
+            urls.avatars.insert(rebloggerAvatarURL)
         }
         return urls
     }
