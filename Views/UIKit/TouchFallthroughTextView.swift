@@ -8,6 +8,11 @@ final class TouchFallthroughTextView: UITextView, EmojiInsertable {
 
     private var linkHighlightView: UIView?
 
+    var emojiAttributedText: NSAttributedString? {
+        get { attributedText }
+        set { attributedText = newValue }
+    }
+
     override init(frame: CGRect, textContainer: NSTextContainer?) {
         let textStorage = NSTextStorage()
         let layoutManager = AnimatingLayoutManager()
@@ -18,7 +23,6 @@ final class TouchFallthroughTextView: UITextView, EmojiInsertable {
 
         super.init(frame: frame, textContainer: presentTextContainer)
 
-        layoutManager.view = self
         delegate = self
         clipsToBounds = false
         textDragInteraction?.isEnabled = false
@@ -100,9 +104,8 @@ final class TouchFallthroughTextView: UITextView, EmojiInsertable {
 
         let urlAtPointIndex = offset(from: beginningOfDocument, to: range.start)
 
-        guard let url = attributedText.attribute(
-                .link, at: offset(from: beginningOfDocument, to: range.start),
-                effectiveRange: nil) as? URL
+        guard urlAtPointIndex < attributedText.length,
+              let url = attributedText.attribute(.link, at: urlAtPointIndex, effectiveRange: nil) as? URL
         else { return nil }
 
         let maxLength = attributedText.length
@@ -133,8 +136,10 @@ final class TouchFallthroughTextView: UITextView, EmojiInsertable {
 
         var urlRect = CGRect.zero
 
+        let glyphRange = layoutManager.glyphRange(forCharacterRange: NSRange(location: min, length: max - min),
+                                                   actualCharacterRange: nil)
         layoutManager.enumerateEnclosingRects(
-            forGlyphRange: NSRange(location: min, length: max - min),
+            forGlyphRange: glyphRange,
             withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0),
             in: textContainer) { rect, _ in
                 if urlRect.origin == .zero {

@@ -1,5 +1,6 @@
 // Copyright © 2020 Metabolist. All rights reserved.
 
+import Combine
 import Mastodon
 import UIKit
 import ViewModels
@@ -11,25 +12,19 @@ final class StatusBodyView: UIView {
     let attachmentsView = AttachmentsView()
     let pollView = PollView()
     let cardView = CardView()
+    private var emojiUpdates: AnyCancellable?
 
     var viewModel: StatusViewModel? {
         didSet {
+            emojiUpdates = nil
             guard let viewModel = viewModel else { return }
 
             let isContextParent = viewModel.configuration.isContextParent
-            let mutableContent = NSMutableAttributedString(attributedString: viewModel.content)
-            let mutableSpoilerText = NSMutableAttributedString(string: viewModel.spoilerText)
             contentTextView.shouldFallthrough = !isContextParent
 
-            mutableContent.insert(emojis: viewModel.contentEmojis,
-                                  view: contentTextView,
-                                  identityContext: viewModel.identityContext)
-            mutableSpoilerText.insert(emojis: viewModel.contentEmojis,
-                                      view: spoilerTextLabel,
-                                      identityContext: viewModel.identityContext)
-            applyTextAppearance(content: mutableContent, spoiler: mutableSpoilerText)
-            contentTextView.isHidden = mutableContent.length == 0 || !viewModel.shouldShowContent
-            spoilerTextLabel.isHidden = mutableSpoilerText.length == 0
+            renderText(viewModel: viewModel, emojis: viewModel.contentEmojis)
+            contentTextView.isHidden = viewModel.content.length == 0 || !viewModel.shouldShowContent
+            spoilerTextLabel.isHidden = viewModel.spoilerText.isEmpty
             toggleShowContentButton.setTitle(
                 viewModel.shouldShowContent
                     ? NSLocalizedString("status.show-less", comment: "")
@@ -51,9 +46,9 @@ final class StatusBodyView: UIView {
 
             var accessibilityCustomActions = [UIAccessibilityCustomAction]()
 
-            mutableContent.enumerateAttribute(
+            viewModel.content.enumerateAttribute(
                 .link,
-                in: NSRange(location: 0, length: mutableContent.length),
+                in: NSRange(location: 0, length: viewModel.content.length),
                 options: []) { attribute, range, _ in
                 guard let url = attribute as? URL else { return }
 
@@ -61,13 +56,21 @@ final class StatusBodyView: UIView {
                     UIAccessibilityCustomAction(
                         name: String.localizedStringWithFormat(
                             NSLocalizedString("accessibility.activate-link-%@", comment: ""),
-                            mutableContent.attributedSubstring(from: range).string)) { [weak self] _ in
+                            viewModel.content.attributedSubstring(from: range).string)) { [weak self] _ in
                         self?.contentTextView.activateLink(url) ?? false
                     })
             }
 
             self.accessibilityCustomActions =
                 accessibilityCustomActions + attachmentsView.attachmentViewAccessibilityCustomActions
+
+            emojiUpdates = viewModel.contentEmojiUpdates
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self, weak viewModel] emojis in
+                    guard let self, let viewModel, self.viewModel === viewModel else { return }
+                    self.renderText(viewModel: viewModel, emojis: emojis)
+                    self.accessibilityAttributedLabel = self.accessibilityAttributedLabel(forceShowContent: false)
+                }
         }
     }
 
@@ -167,6 +170,14 @@ extension StatusBodyView {
 }
 
 private extension StatusBodyView {
+    func renderText(viewModel: StatusViewModel, emojis: [Emoji]) {
+        let content = NSMutableAttributedString(attributedString: viewModel.content)
+        let spoiler = NSMutableAttributedString(string: viewModel.spoilerText)
+        content.insert(emojis: emojis, view: contentTextView, identityContext: viewModel.identityContext)
+        spoiler.insert(emojis: emojis, view: spoilerTextLabel, identityContext: viewModel.identityContext)
+        applyTextAppearance(content: content, spoiler: spoiler)
+    }
+
     func applyTextAppearance(content: NSMutableAttributedString, spoiler: NSMutableAttributedString) {
         let isContextParent = viewModel?.configuration.isContextParent == true
         let font = UIFont.preferredFont(forTextStyle: isContextParent ? .title3 : .callout,

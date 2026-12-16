@@ -89,6 +89,42 @@ final class DBTests: XCTestCase {
         XCTAssertEqual(try awaitValue(content.listsPublisher()), [.list(list)])
     }
 
+    func testCustomEmojiCatalogObservesUpdatesAndCanBeReadOfflineAfterReopen() throws {
+        let root = try makeTemporaryDirectory()
+        let id = UUID()
+        func openStore() throws -> ContentDatabase {
+            try ContentDatabase(id: id, useHomeTimelineLastReadId: false,
+                                inMemory: false, sharedContainerURL: root, keychain: MockKeychain.self)
+        }
+        let json = """
+            [{"shortcode":"retired", "url":"https://example.invalid/retired.gif", "visible_in_picker":false}]
+            """
+        let catalog = try MastodonDecoder().decode(Emoji.ImageCollection.self, from: Data(json.utf8)).wrappedValue
+
+        do {
+            let content = try openStore()
+            let initial = expectation(description: "The uncached catalog is empty")
+            let updated = expectation(description: "The database observer receives the cached emoji")
+            let subscription = content.customEmojisPublisher().prefix(2).sink { completion in
+                if case let .failure(error) = completion { XCTFail(String(describing: error)) }
+            } receiveValue: { emojis in
+                if emojis.isEmpty {
+                    initial.fulfill()
+                } else {
+                    XCTAssertEqual(emojis, catalog)
+                    updated.fulfill()
+                }
+            }
+            wait(for: [initial], timeout: 5)
+            try awaitWrite(content.update(emojis: catalog))
+            withExtendedLifetime(subscription) { wait(for: [updated], timeout: 5) }
+            XCTAssertTrue(try awaitValue(content.pickerEmojisPublisher()).isEmpty)
+        }
+
+        let reopened = try openStore()
+        XCTAssertEqual(try awaitValue(reopened.customEmojisPublisher()), catalog)
+    }
+
     private func awaitWrite(_ publisher: AnyPublisher<Never, Error>) throws {
         let finished = expectation(description: "Database write completed")
         var writeError: Error?

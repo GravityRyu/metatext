@@ -2,12 +2,14 @@
 
 import Combine
 import Foundation
+import Mastodon
 import ServiceLayer
 
 public final class IdentityContext: ObservableObject {
     @Published private(set) public var identity: Identity
     @Published private(set) public var authenticatedOtherIdentities = [Identity]()
     @Published public var appPreferences: AppPreferences
+    @Published private(set) var customEmojiCatalog = [String: Emoji]()
     let service: IdentityService
     let supportsRemotePushNotifications: Bool
 
@@ -25,6 +27,10 @@ public final class IdentityContext: ObservableObject {
             service.otherAuthenticatedIdentitiesPublisher()
                 .replaceError(with: [])
                 .assign(to: &self.$authenticatedOtherIdentities)
+            service.cachedCustomEmojisPublisher()
+                .map(Emoji.index)
+                .replaceError(with: [:])
+                .assign(to: &self.$customEmojiCatalog)
         }
     }
 }

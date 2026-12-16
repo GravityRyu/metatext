@@ -8,8 +8,13 @@ import UIKit
 import ViewModels
 
 final class StatusView: UIView {
-    private final class NameButton: UIButton {
-        // The author labels size this overlay through its edge constraints.
+    struct CardActionsLayout: Equatable {
+        var width: CGFloat = 0
+        var trailingClearance: CGFloat = 0
+    }
+
+    private final class OverlayButton: UIButton {
+        // The underlying labels size this overlay through its edge constraints.
         override var intrinsicContentSize: CGSize {
             CGSize(width: UIView.noIntrinsicMetric, height: UIView.noIntrinsicMetric)
         }
@@ -20,10 +25,10 @@ final class StatusView: UIView {
     let avatarButton = UIButton()
     let infoIcon = UIImageView()
     let infoLabel = AnimatedAttachmentLabel()
-    let rebloggerButton = UIButton()
+    let rebloggerButton: UIButton = OverlayButton()
     let displayNameLabel = AnimatedAttachmentLabel()
     let accountLabel = UILabel()
-    let nameButton: UIButton = NameButton()
+    let nameButton: UIButton = OverlayButton()
     let timeLabel = UILabel()
     let bodyView = StatusBodyView()
     let showThreadIndicator = UIButton(type: .system)
@@ -44,9 +49,11 @@ final class StatusView: UIView {
     private let sideStackView = UIStackView()
     private let mainStackView = UIStackView()
     private let avatarContainerView = UIView()
+    private let infoStackView = UIStackView()
     private let infoIconContainerView = UIView()
     private let nameAccountContainerStackView = UIStackView()
     private let nameAccountTimeStackView = UIStackView()
+    private let authorDivider = UIView()
     private let authorStackView = UIStackView()
     private let authorTimeSpacer = UIView()
     private lazy var minimumInlineHandleWidth = accountLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 0)
@@ -58,6 +65,17 @@ final class StatusView: UIView {
     private let buttonsDividerView = UIView()
     private let inReplyToView = UIView()
     private let hasReplyFollowingView = UIView()
+    private lazy var avatarContainerWidth = avatarContainerView.widthAnchor.constraint(equalToConstant: .avatarDimension)
+    private lazy var avatarContainerHeight = avatarContainerView.heightAnchor.constraint(equalTo: avatarContainerView.widthAnchor)
+    private lazy var cardInfoIconWidth = infoIconContainerView.widthAnchor.constraint(equalTo: infoIcon.widthAnchor)
+    private lazy var cardColumnConstraints = [
+        containerStackView.leadingAnchor.constraint(equalTo: layoutMarginsGuide.leadingAnchor),
+        containerStackView.trailingAnchor.constraint(equalTo: layoutMarginsGuide.trailingAnchor)
+    ]
+    private lazy var readableColumnConstraints = [
+        containerStackView.leadingAnchor.constraint(equalTo: readableContentGuide.leadingAnchor),
+        containerStackView.trailingAnchor.constraint(equalTo: readableContentGuide.trailingAnchor)
+    ]
     private lazy var threadLineConstraints = [
         inReplyToView.centerXAnchor.constraint(equalTo: avatarImageView.centerXAnchor),
         inReplyToView.topAnchor.constraint(equalTo: topAnchor),
@@ -70,6 +88,7 @@ final class StatusView: UIView {
     private let avatarWidthConstraint: NSLayoutConstraint
     private let avatarHeightConstraint: NSLayoutConstraint
     private var cancellables = Set<AnyCancellable>()
+    private var cardActionsLayout = CardActionsLayout()
 
     init(configuration: StatusContentConfiguration) {
         self.statusConfiguration = configuration
@@ -99,15 +118,35 @@ final class StatusView: UIView {
             return super.accessibilityActivate()
         }
     }
+
+    override func layoutMarginsDidChange() {
+        super.layoutMarginsDidChange()
+        applyCardActionsLayout()
+    }
+
+    func updateCardActionsLayout(_ layout: CardActionsLayout) {
+        cardActionsLayout = layout
+        applyCardActionsLayout()
+    }
 }
 
 extension StatusView {
     static func estimatedHeight(width: CGFloat,
                                 identityContext: IdentityContext,
                                 status: Status,
-                                configuration: CollectionItem.StatusConfiguration) -> CGFloat {
-        var height = CGFloat.defaultSpacing * 2
-        let bodyWidth = max(0, configuration.isContextParent ? width : width - .defaultSpacing - .avatarDimension)
+                                configuration: CollectionItem.StatusConfiguration,
+                                statusCardWidth: CGFloat? = nil) -> CGFloat {
+        let cardWidth = statusCardWidth.flatMap { StatusContentConfiguration.allowsCard(configuration) ? $0 : nil }
+        let insets = StatusTableViewCell.cardInsets
+        let verticalCardPadding = insets.top + insets.bottom + Self.cardPadding + .defaultSpacing
+        let horizontalCardPadding = (insets.leading + Self.cardPadding) * 2
+        var height = cardWidth == nil ? .defaultSpacing * 2 : verticalCardPadding
+        let bodyWidth: CGFloat
+        if let cardWidth {
+            bodyWidth = max(0, min(width, cardWidth - horizontalCardPadding))
+        } else {
+            bodyWidth = max(0, configuration.isContextParent ? width : width - .defaultSpacing - .avatarDimension)
+        }
         let isAccessibilitySize = UITraitCollection.current.preferredContentSizeCategory.isAccessibilityCategory
 
         if status.reblog != nil || configuration.isPinned {
@@ -117,12 +156,18 @@ extension StatusView {
         if configuration.isContextParent {
             height += .avatarDimension + .minimumButtonDimension * 2.5 + .hairline * 2 + .compactSpacing * 4
         } else {
-            height += UIFont.preferredFont(forTextStyle: .headline).lineHeight
-                + .compactSpacing + .minimumButtonDimension
+            var authorHeight = UIFont.preferredFont(forTextStyle: .headline).lineHeight
 
             if isAccessibilitySize {
-                height += (UIFont.preferredFont(forTextStyle: .subheadline).lineHeight + .compactSpacing) * 2
+                authorHeight += (UIFont.preferredFont(forTextStyle: .subheadline).lineHeight + .compactSpacing) * 2
             }
+
+            if cardWidth != nil {
+                height += max(authorHeight, Self.cardAvatarDimension) + .defaultSpacing * 2 + .hairline
+            } else {
+                height += authorHeight + .compactSpacing
+            }
+            height += .minimumButtonDimension
         }
 
         height += StatusBodyView.estimatedHeight(
@@ -158,7 +203,8 @@ extension StatusView: UIContentView {
 }
 
 private extension StatusView {
-    static let reblogAvatarDimension: CGFloat = .avatarDimension * 7 / 8
+    static let cardAvatarDimension: CGFloat = 40
+    static let cardPadding = CGFloat.defaultSpacing + .compactSpacing
 
     var actionButtons: [UIButton] {
         [replyButton, reblogButton, favoriteButton, shareButton, menuButton]
@@ -175,6 +221,8 @@ private extension StatusView {
 
         infoIcon.tintColor = .secondaryLabel
         infoIcon.contentMode = .scaleAspectFit
+        infoIcon.setContentHuggingPriority(.required, for: .horizontal)
+        infoIcon.setContentCompressionResistancePriority(.required, for: .horizontal)
         infoIconContainerView.addSubview(infoIcon)
         infoIcon.translatesAutoresizingMaskIntoConstraints = false
 
@@ -192,8 +240,12 @@ private extension StatusView {
         infoLabel.textColor = .secondaryLabel
         infoLabel.adjustsFontForContentSizeCategory = true
         infoLabel.numberOfLines = 0
+        infoLabel.textAlignment = .natural
         infoLabel.isUserInteractionEnabled = true
-        mainStackView.addArrangedSubview(infoLabel)
+        infoStackView.alignment = .center
+        infoStackView.spacing = .compactSpacing
+        infoStackView.addArrangedSubview(infoLabel)
+        mainStackView.addArrangedSubview(infoStackView)
 
         infoLabel.addSubview(rebloggerButton)
         rebloggerButton.translatesAutoresizingMaskIntoConstraints = false
@@ -266,6 +318,7 @@ private extension StatusView {
         nameButton.addAction(unhighlightAction, for: .touchDragOutside)
         nameAccountContainerStackView.addSubview(nameButton)
 
+        mainStackView.addArrangedSubview(authorDivider)
         mainStackView.addArrangedSubview(bodyView)
 
         mainStackView.addArrangedSubview(showThreadIndicator)
@@ -327,8 +380,8 @@ private extension StatusView {
         contextParentTimeApplicationStackView.alignment = .center
         mainStackView.addArrangedSubview(contextParentTimeApplicationStackView)
 
-        for view in [interactionsDividerView, buttonsDividerView] {
-            view.backgroundColor = .opaqueSeparator
+        for view in [authorDivider, interactionsDividerView, buttonsDividerView] {
+            view.backgroundColor = view === authorDivider ? .separator : .opaqueSeparator
             let height = view.heightAnchor.constraint(equalToConstant: .hairline)
             height.priority = .justBelowMax
             height.isActive = true
@@ -379,10 +432,15 @@ private extension StatusView {
         favoriteButton.accessibilityLabel = NSLocalizedString("status.favorite-button.accessibility-label", comment: "")
         favoriteButton.addTarget(self, action: #selector(favoriteButtonDoubleTap(sender:event:)), for: .touchDownRepeat)
 
+        shareButton.accessibilityLabel = NSLocalizedString("share", comment: "")
         shareButton.addAction(
             UIAction { [weak self] _ in self?.statusConfiguration.viewModel.shareStatus() },
             for: .touchUpInside)
 
+        menuButton.accessibilityLabel = NSLocalizedString(
+            "status.menu-button.accessibility-label",
+            value: "More Actions",
+            comment: "Accessibility label for a post's actions menu")
         menuButton.showsMenuAsPrimaryAction = true
 
         var actionConfiguration = UIButton.Configuration.plain()
@@ -405,6 +463,7 @@ private extension StatusView {
         }
 
         buttonsStackView.distribution = .fillEqually
+        buttonsStackView.insetsLayoutMarginsFromSafeArea = false
         mainStackView.addArrangedSubview(buttonsStackView)
         let minimumActionHeight = buttonsStackView.heightAnchor.constraint(
             greaterThanOrEqualToConstant: .minimumButtonDimension)
@@ -455,17 +514,15 @@ private extension StatusView {
 
         NSLayoutConstraint.activate([
             containerStackView.topAnchor.constraint(equalTo: layoutMarginsGuide.topAnchor),
-            containerStackView.leadingAnchor.constraint(equalTo: readableContentGuide.leadingAnchor),
-            containerStackView.trailingAnchor.constraint(equalTo: readableContentGuide.trailingAnchor),
             containerStackView.bottomAnchor.constraint(equalTo: layoutMarginsGuide.bottomAnchor),
-            avatarContainerView.widthAnchor.constraint(equalToConstant: .avatarDimension),
-            avatarContainerView.heightAnchor.constraint(equalToConstant: .avatarDimension),
+            avatarContainerWidth,
+            avatarContainerHeight,
             avatarWidthConstraint,
             avatarHeightConstraint,
             avatarImageView.topAnchor.constraint(equalTo: avatarContainerView.topAnchor),
             avatarImageView.leadingAnchor.constraint(equalTo: avatarContainerView.leadingAnchor),
-            rebloggerAvatarImageView.widthAnchor.constraint(equalToConstant: .avatarDimension / 2),
-            rebloggerAvatarImageView.heightAnchor.constraint(equalToConstant: .avatarDimension / 2),
+            rebloggerAvatarImageView.widthAnchor.constraint(equalTo: avatarContainerView.widthAnchor, multiplier: 0.5),
+            rebloggerAvatarImageView.heightAnchor.constraint(equalTo: avatarContainerView.heightAnchor, multiplier: 0.5),
             rebloggerAvatarImageView.trailingAnchor.constraint(equalTo: avatarContainerView.trailingAnchor),
             rebloggerAvatarImageView.bottomAnchor.constraint(equalTo: avatarContainerView.bottomAnchor),
             sideWidth,
@@ -511,23 +568,10 @@ private extension StatusView {
             NSLocalizedString("account.avatar.accessibility-label-%@", comment: ""),
             viewModel.accountViewModel.displayName)
 
-        sideStackView.isHidden = isContextParent
+        updatePostLayout()
 
-        let avatarDimension = viewModel.isReblog ? Self.reblogAvatarDimension : .avatarDimension
-
-        avatarWidthConstraint.constant = avatarDimension
-        avatarHeightConstraint.constant = avatarDimension
-        avatarImageView.layer.cornerRadius = avatarDimension / 2
         rebloggerAvatarImageView.isHidden = !viewModel.isReblog
         rebloggerAvatarImageView.sd_setImage(with: viewModel.isReblog ? viewModel.rebloggerAvatarURL : nil)
-
-        if isContextParent {
-            if avatarContainerView.superview !== nameAccountContainerStackView {
-                nameAccountContainerStackView.insertArrangedSubview(avatarContainerView, at: 0)
-            }
-        } else if avatarContainerView.superview !== sideStackView {
-            sideStackView.insertArrangedSubview(avatarContainerView, at: 1)
-        }
 
         NSLayoutConstraint.activate(threadLineConstraints)
         inReplyToView.isHidden = !viewModel.configuration.isReplyInContext
@@ -577,6 +621,7 @@ private extension StatusView {
             rebloggerButton.isHidden = true
         }
 
+        infoStackView.isHidden = infoLabel.isHidden
         infoIconContainerView.isHidden = infoLabel.isHidden
 
         mutableDisplayName.insert(emojis: viewModel.accountViewModel.emojis,
@@ -663,13 +708,84 @@ private extension StatusView {
         accessibilityCustomActions = accessibilityCustomActions(viewModel: viewModel)
     }
 
+    func updatePostLayout() {
+        let viewModel = statusConfiguration.viewModel
+        let showsCard = statusConfiguration.showsCard
+        let avatarInHeader = showsCard || viewModel.configuration.isContextParent
+
+        if showsCard {
+            let insets = StatusTableViewCell.cardInsets
+            directionalLayoutMargins = .init(top: insets.top + Self.cardPadding,
+                                             leading: insets.leading + Self.cardPadding,
+                                             bottom: insets.bottom + .defaultSpacing,
+                                             trailing: insets.trailing + Self.cardPadding)
+            NSLayoutConstraint.deactivate(readableColumnConstraints)
+            NSLayoutConstraint.activate(cardColumnConstraints)
+
+            if infoIconContainerView.superview !== infoStackView {
+                infoStackView.insertArrangedSubview(infoIconContainerView, at: 0)
+            }
+        } else {
+            directionalLayoutMargins = .init(top: .defaultSpacing, leading: .defaultSpacing,
+                                             bottom: .defaultSpacing, trailing: .defaultSpacing)
+            NSLayoutConstraint.deactivate(cardColumnConstraints)
+            NSLayoutConstraint.activate(readableColumnConstraints)
+
+            if infoIconContainerView.superview !== sideStackView {
+                cardInfoIconWidth.isActive = false
+                sideStackView.insertArrangedSubview(infoIconContainerView, at: 0)
+            }
+        }
+
+        cardInfoIconWidth.isActive = showsCard
+        authorDivider.isHidden = !showsCard
+        mainStackView.setCustomSpacing(showsCard ? .defaultSpacing : .compactSpacing,
+                                       after: nameAccountContainerStackView)
+        mainStackView.setCustomSpacing(.defaultSpacing, after: authorDivider)
+
+        let containerDimension: CGFloat = showsCard ? Self.cardAvatarDimension : .avatarDimension
+        let imageDimension = viewModel.isReblog ? containerDimension * 7 / 8 : containerDimension
+        avatarContainerWidth.constant = containerDimension
+        avatarWidthConstraint.constant = imageDimension
+        avatarHeightConstraint.constant = imageDimension
+        avatarImageView.layer.cornerRadius = imageDimension / 2
+        rebloggerAvatarImageView.layer.cornerRadius = containerDimension / 4
+
+        if avatarInHeader {
+            if avatarContainerView.superview !== nameAccountContainerStackView {
+                nameAccountContainerStackView.insertArrangedSubview(avatarContainerView, at: 0)
+            }
+        } else if avatarContainerView.superview !== sideStackView {
+            sideStackView.insertArrangedSubview(avatarContainerView, at: 1)
+        }
+        sideStackView.isHidden = avatarInHeader
+        applyCardActionsLayout()
+    }
+
+    func applyCardActionsLayout() {
+        let margins = directionalLayoutMargins
+        let currentWidth = cardActionsLayout.width - margins.leading - margins.trailing
+        let minimumActionWidth = CGFloat(actionButtons.count) * .minimumButtonDimension
+        let requestedInset = max(0, cardActionsLayout.trailingClearance - margins.trailing)
+        let extraInset = statusConfiguration.showsCard
+            ? min(requestedInset, max(0, currentWidth - minimumActionWidth))
+            : 0
+
+        if buttonsStackView.isLayoutMarginsRelativeArrangement != (extraInset > 0) {
+            buttonsStackView.isLayoutMarginsRelativeArrangement = extraInset > 0
+        }
+        if buttonsStackView.directionalLayoutMargins.trailing != extraInset {
+            buttonsStackView.directionalLayoutMargins = .init(top: 0, leading: 0, bottom: 0, trailing: extraInset)
+        }
+    }
+
     func updateTextAndActionLayout() {
         let isContextParent = statusConfiguration.viewModel.configuration.isContextParent
         let isAccessibilitySize = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         let stacksAuthor = isContextParent || isAccessibilitySize
         let authorAxis: NSLayoutConstraint.Axis = stacksAuthor ? .vertical : .horizontal
 
-        nameAccountContainerStackView.alignment = isContextParent ? .center : .fill
+        nameAccountContainerStackView.alignment = isContextParent || statusConfiguration.showsCard ? .center : .fill
         nameAccountTimeStackView.axis = authorAxis
         nameAccountTimeStackView.alignment = stacksAuthor ? .fill : .firstBaseline
         nameAccountTimeStackView.spacing = .compactSpacing

@@ -671,6 +671,13 @@ public extension ContentDatabase {
             .eraseToAnyPublisher()
     }
 
+    func customEmojisPublisher() -> AnyPublisher<[Emoji], Error> {
+        ValueObservation.tracking(Emoji.order(Emoji.Columns.shortcode.asc).fetchAll)
+            .removeDuplicates()
+            .publisher(in: databaseWriter)
+            .eraseToAnyPublisher()
+    }
+
     func emojiUses(limit: Int) -> AnyPublisher<[EmojiUse], Error> {
         databaseWriter.readPublisher(value: EmojiUse.all().order(EmojiUse.Columns.count.desc).limit(limit).fetchAll)
             .eraseToAnyPublisher()

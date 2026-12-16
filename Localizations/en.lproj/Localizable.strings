@@ -331,6 +331,7 @@
 "status.reblog-button.undo.accessibility-label" = "Unboost";
 "status.favorite-button.accessibility-label" = "Favorite";
 "status.favorite-button.undo.accessibility-label" = "Unfavorite";
+"status.menu-button.accessibility-label" = "More Actions";
 "status.show-more" = "Show More";
 "status.show-more-all-button.accessibilty-label" = "Show more for all";
 "status.show-less" = "Show Less";

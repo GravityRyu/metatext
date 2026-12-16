@@ -331,6 +331,7 @@
 "status.reblog-button.undo.accessibility-label" = "取消轉嘟";
 "status.favorite-button.accessibility-label" = "最愛";
 "status.favorite-button.undo.accessibility-label" = "取消最愛";
+"status.menu-button.accessibility-label" = "更多動作";
 "status.show-more" = "顯示更多";
 "status.show-more-all-button.accessibilty-label" = "顯示更多這類型的嘟文";
 "status.show-less" = "減少顯示";

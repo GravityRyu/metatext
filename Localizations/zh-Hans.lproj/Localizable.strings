@@ -331,6 +331,7 @@
 "status.reblog-button.undo.accessibility-label" = "取消转发";
 "status.favorite-button.accessibility-label" = "点赞";
 "status.favorite-button.undo.accessibility-label" = "取消点赞";
+"status.menu-button.accessibility-label" = "更多操作";
 "status.show-more" = "显示正文";
 "status.show-more-all-button.accessibilty-label" = "显示所有正文";
 "status.show-less" = "隐藏正文";

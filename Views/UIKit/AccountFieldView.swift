@@ -25,7 +25,7 @@ final class AccountFieldView: UIView {
             .sink { [weak self] _ in self?.configureUserInteractionEnabledForAccessibility() }
             .store(in: &cancellables)
 
-        backgroundColor = .systemBackground
+        backgroundColor = StatusTableViewCell.cardBackground
 
         addSubview(columns)
         columns.translatesAutoresizingMaskIntoConstraints = false
@@ -41,7 +41,7 @@ final class AccountFieldView: UIView {
 
         columns.addArrangedSubview(valueBackgroundView)
         valueBackgroundView.backgroundColor = verifiedAt == nil
-            ? .systemBackground
+            ? StatusTableViewCell.cardBackground
             : UIColor.systemGreen.withAlphaComponent(0.12)
 
         nameBackgroundView.addSubview(nameLabel)

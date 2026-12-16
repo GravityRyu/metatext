@@ -5,6 +5,18 @@ import ViewModels
 
 struct StatusContentConfiguration {
     let viewModel: StatusViewModel
+    let showsCard: Bool
+
+    init(viewModel: StatusViewModel, showsCard: Bool = false) {
+        self.viewModel = viewModel
+        self.showsCard = showsCard
+            && Self.allowsCard(viewModel.configuration)
+            && !viewModel.showReportSelectionToggle
+    }
+
+    static func allowsCard(_ configuration: CollectionItem.StatusConfiguration) -> Bool {
+        !configuration.isContextParent && !configuration.isReplyInContext && !configuration.hasReplyFollowing
+    }
 }
 
 extension StatusContentConfiguration: UIContentConfiguration {

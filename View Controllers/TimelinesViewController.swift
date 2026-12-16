@@ -5,7 +5,7 @@ import UIKit
 import ViewModels
 
 final class TimelinesViewController: UIPageViewController {
-    private let segmentedControl = UISegmentedControl()
+    private let segmentedControl = TimelineSegmentedControl()
     private let announcementsButton = UIBarButtonItem()
     private let timelineViewControllers: [TableViewController]
     private let viewModel: NavigationViewModel
@@ -22,7 +22,8 @@ final class TimelinesViewController: UIPageViewController {
             timelineViewControllers.append(
                 TableViewController(
                     viewModel: viewModel.viewModel(timeline: timeline),
-                    rootViewModel: rootViewModel))
+                    rootViewModel: rootViewModel,
+                    showsStatusCards: true))
             segmentedControl.insertSegment(withTitle: timeline.title, at: index, animated: false)
         }
 
@@ -83,9 +84,10 @@ final class TimelinesViewController: UIPageViewController {
         dataSource = self
         delegate = self
 
-        navigationItem.titleView = segmentedControl
         segmentedControl.apportionsSegmentWidthsByContent = true
         segmentedControl.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        segmentedControl.sizeToFit()
+        navigationItem.titleView = segmentedControl
         segmentedControl.selectedSegmentIndex = 0
         segmentedControl.addAction(
             UIAction { [weak self] _ in
@@ -101,6 +103,24 @@ final class TimelinesViewController: UIPageViewController {
                     animated: !UIAccessibility.isReduceMotionEnabled)
             },
             for: .valueChanged)
+    }
+}
+
+private final class TimelineSegmentedControl: UISegmentedControl {
+    override var intrinsicContentSize: CGSize {
+        addingSegmentPadding(to: super.intrinsicContentSize)
+    }
+
+    override func sizeThatFits(_ size: CGSize) -> CGSize {
+        addingSegmentPadding(to: super.sizeThatFits(size))
+    }
+
+    private func addingSegmentPadding(to size: CGSize) -> CGSize {
+        guard size.width > 0 else { return size }
+
+        let additionalSegmentWidth = CGFloat.defaultSpacing * 2 + .compactSpacing
+
+        return CGSize(width: size.width + additionalSegmentWidth * CGFloat(numberOfSegments), height: size.height)
     }
 }
 

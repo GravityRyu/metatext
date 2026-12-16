@@ -8,7 +8,10 @@ final class TableViewDataSource: UITableViewDiffableDataSource<CollectionSection
         DispatchQueue(label: "com.metabolist.metatext.collection-data-source.update-queue")
     private let viewModel: CollectionViewModel
 
-    init(tableView: UITableView, viewModel: CollectionViewModel) {
+    init(tableView: UITableView,
+         viewModel: CollectionViewModel,
+         showsStatusCards: Bool = false,
+         cardActionsLayout: @escaping () -> StatusView.CardActionsLayout = { .init() }) {
         self.viewModel = viewModel
 
         for cellClass in CollectionItem.cellClasses {
@@ -22,7 +25,13 @@ final class TableViewDataSource: UITableViewDiffableDataSource<CollectionSection
 
             switch (cell, viewModel.viewModel(indexPath: indexPath)) {
             case let (statusCell as StatusTableViewCell, statusViewModel as StatusViewModel):
+                if case .status = item {
+                    statusCell.showsStatusCard = showsStatusCards
+                } else {
+                    statusCell.showsStatusCard = false
+                }
                 statusCell.viewModel = statusViewModel
+                statusCell.cardActionsLayout = cardActionsLayout()
             case let (accountCell as AccountTableViewCell, accountViewModel as AccountViewModel):
                 accountCell.viewModel = accountViewModel
             case let (loadMoreCell as LoadMoreTableViewCell, loadMoreViewModel as LoadMoreViewModel):

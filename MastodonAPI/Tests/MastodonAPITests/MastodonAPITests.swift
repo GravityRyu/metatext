@@ -112,6 +112,84 @@ final class MastodonAPITests: XCTestCase {
         XCTAssertTrue(emojis.wrappedValue.allSatisfy(\.visibleInPicker))
     }
 
+    func testCustomEmojiDecodingSkipsMalformedRowsAndRecoversValidImageFields() throws {
+        let unicodeURL = "https://example.invalid/表情/風.gif?signature=a%2Fb"
+        let rows: [Any] = [
+            NSNull(), 123, [],
+            ["shortcode": "bad", "url": false, "static_url": "/relative.png"],
+            ["shortcode": "broken:token", "url": unicodeURL],
+            ["shortcode": "海風", "url": unicodeURL, "static_url": 12, "category": false],
+            ["shortcode": "still-ok", "url": "https://", "static_url": unicodeURL, "visible_in_picker": true]
+        ]
+        let decoded = try MastodonDecoder().decode(
+            Emoji.ImageCollection.self, from: JSONSerialization.data(withJSONObject: rows)).wrappedValue
+
+        XCTAssertEqual(decoded.map(\.shortcode), ["海風", "still-ok"])
+        XCTAssertEqual(decoded.map(\.visibleInPicker), [false, true])
+        XCTAssertTrue(decoded.allSatisfy { $0.url.raw == unicodeURL && $0.staticUrl == $0.url })
+    }
+
+    func testOwnPostUsesLateLocalCatalogButRemoteBoostDoesNotBorrowIt() throws {
+        let timeline = try XCTUnwrap(JSONSerialization.jsonObject(with: StubData.timeline) as? [[String: Any]])
+        var local = try XCTUnwrap(timeline.first)
+        let author = try XCTUnwrap(local["account"] as? [String: Any])
+        let accountID = try XCTUnwrap(author["id"] as? String)
+        local["id"] = "own-gts-post"
+        local["emojis"] = nil
+        local["reblog"] = NSNull()
+        local["content"] = """
+            <p>中文：:wave-hi::海風:，👩🏽‍💻 :wave-hi:！<code>:code:</code>
+            <a href="https://example.invalid/:link:">:link:</a> :remote@other.example: :unknown:</p>
+            """
+        local["spoiler_text"] = ":warning:"
+
+        let asset = "https://example.invalid/emojis/fallback.png"
+        let rows = ["wave-hi", "海風", "code", "link", "remote@other.example", "warning"]
+            .map { emoji($0, animated: nil, staticImage: asset) }
+        let catalog = try MastodonDecoder().decode(
+            Emoji.ImageCollection.self, from: JSONSerialization.data(withJSONObject: rows)).wrappedValue
+        let localCatalog = Emoji.index(catalog)
+
+        let decoder = MastodonDecoder()
+        func decode(_ payload: [String: Any]) throws -> Status {
+            try decoder.decode(Status.self, from: JSONSerialization.data(withJSONObject: payload))
+        }
+
+        let status = try decode(local)
+        XCTAssertTrue(status.emojis.isEmpty)
+        XCTAssertTrue(Emoji.forStatus(status, ownAccountID: accountID, localCatalog: [:]).isEmpty)
+        let resolved = Emoji.forStatus(status, ownAccountID: accountID, localCatalog: localCatalog)
+        XCTAssertEqual(resolved.map(\.shortcode), ["wave-hi", "海風", "warning"])
+        let matched = Emoji.matches(in: status.content.attributed, emojis: catalog)
+        let displayed = status.content.attributed.string as NSString
+        XCTAssertEqual(matched.map { displayed.substring(with: $0.range) }, [
+            ":wave-hi:", ":海風:", ":wave-hi:", ":remote@other.example:"
+        ])
+
+        var remote = local
+        var remoteAuthor = author
+        remoteAuthor["id"] = "remote-author"
+        remoteAuthor["acct"] = "author@other.example"
+        remote["account"] = remoteAuthor
+        remote["id"] = "remote-post"
+        remote["emojis"] = NSNull()
+
+        var ownBoost = local
+        ownBoost["reblog"] = remote
+        XCTAssertTrue(Emoji.forStatus(try decode(ownBoost), ownAccountID: accountID, localCatalog: localCatalog).isEmpty)
+
+        var remoteBoost = remote
+        remoteBoost["reblog"] = local
+        XCTAssertEqual(Emoji.forStatus(try decode(remoteBoost), ownAccountID: accountID, localCatalog: localCatalog),
+                       resolved)
+
+        let specificURL = "https://other.example/status-specific.gif"
+        local["emojis"] = [emoji("wave-hi", animated: specificURL, staticImage: nil)]
+        let preferred = Emoji.forStatus(try decode(local), ownAccountID: accountID, localCatalog: localCatalog)
+        XCTAssertEqual(preferred.map(\.shortcode), resolved.map(\.shortcode))
+        XCTAssertEqual(preferred.first?.url.raw, specificURL)
+    }
+
     private func timelineWithMixedEmojis() throws -> [[String: Any]] {
         var timeline = try XCTUnwrap(JSONSerialization.jsonObject(with: StubData.timeline) as? [[String: Any]])
         let first = try XCTUnwrap(timeline.first)

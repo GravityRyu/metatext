@@ -82,6 +82,10 @@ public extension IdentityService {
             .eraseToAnyPublisher()
     }
 
+    func cachedCustomEmojisPublisher() -> AnyPublisher<[Emoji], Error> {
+        contentDatabase.customEmojisPublisher()
+    }
+
     func refreshAnnouncements() -> AnyPublisher<Never, Error> {
         announcementsService().request(maxId: nil, minId: nil, search: nil)
     }

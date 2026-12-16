@@ -8,7 +8,6 @@ import ServiceLayer
 public final class StatusViewModel: AttachmentsRenderingViewModel, ObservableObject {
     public let accountViewModel: AccountViewModel
     public let content: NSAttributedString
-    public let contentEmojis: [Emoji]
     public let spoilerText: String
     public let isReblog: Bool
     public let rebloggedByDisplayName: String
@@ -36,7 +35,6 @@ public final class StatusViewModel: AttachmentsRenderingViewModel, ObservableObj
             identityContext: identityContext,
             eventsSubject: eventsSubject)
         content = statusService.status.displayStatus.content.attributed
-        contentEmojis = statusService.status.displayStatus.emojis
         spoilerText = statusService.status.displayStatus.spoilerText
         isReblog = statusService.status.reblog != nil
         rebloggedByDisplayName = statusService.status.account.displayName.isEmpty
@@ -51,6 +49,18 @@ public final class StatusViewModel: AttachmentsRenderingViewModel, ObservableObj
 
 public extension StatusViewModel {
     var isMine: Bool { statusService.status.displayStatus.account.id == identityContext.identity.account?.id }
+
+    var contentEmojis: [Emoji] { contentEmojis(using: identityContext.customEmojiCatalog) }
+
+    var contentEmojiUpdates: AnyPublisher<[Emoji], Never> {
+        guard isMine else { return Empty().eraseToAnyPublisher() }
+
+        return identityContext.$customEmojiCatalog
+            .map { [weak self] catalog in self?.contentEmojis(using: catalog) ?? [] }
+            .removeDuplicates()
+            .dropFirst()
+            .eraseToAnyPublisher()
+    }
 
     var shouldShowContent: Bool {
         guard spoilerText != "" else { return true }
@@ -384,6 +394,12 @@ public extension StatusViewModel {
             statusService.refreshPoll()
                 .map { _ in .ignorableOutput }
                 .eraseToAnyPublisher())
+    }
+}
+
+private extension StatusViewModel {
+    func contentEmojis(using catalog: [String: Emoji]) -> [Emoji] {
+        Emoji.forStatus(statusService.status, ownAccountID: identityContext.identity.account?.id, localCatalog: catalog)
     }
 }
 

@@ -1,36 +1,21 @@
 // Copyright © 2020 Metabolist. All rights reserved.
 
 import Mastodon
-import SDWebImage
 import UIKit
 import ViewModels
 
 extension NSMutableAttributedString {
     func insert(emojis: [Emoji], view: UIView & EmojiInsertable, identityContext: IdentityContext) {
-        for emoji in emojis {
-            let token = ":\(emoji.shortcode):"
+        let source = string
+        let animate = identityContext.appPreferences.animateCustomEmojis
+        for (range, emoji) in Emoji.matches(in: self, emojis: emojis).reversed() {
+            let attachment = AnimatedTextAttachment(token: (source as NSString).substring(with: range), owner: view)
+            replaceCharacters(in: range, with: "\u{FFFC}")
+            addAttribute(.attachment, value: attachment, range: NSRange(location: range.location, length: 1))
 
-            while let tokenRange = string.range(of: token) {
-                let attachment = AnimatedTextAttachment()
-                let imageURL: URL
-
-                if identityContext.appPreferences.animateCustomEmojis {
-                    imageURL = emoji.url.url
-                } else {
-                    imageURL = emoji.staticUrl.url
-                }
-
-                attachment.imageView.sd_setImage(with: imageURL) { image, _, _, _ in
-                    attachment.image = image
-
-                    DispatchQueue.main.async {
-                        view.setNeedsDisplay()
-                    }
-                }
-
-                attachment.accessibilityLabel = emoji.shortcode
-                replaceCharacters(in: NSRange(tokenRange, in: string), with: NSAttributedString(attachment: attachment))
-            }
+            let primaryURL = animate ? emoji.url.url : emoji.staticUrl.url
+            let alternateURL = animate ? emoji.staticUrl.url : emoji.url.url
+            attachment.load(primaryURL: primaryURL, fallbackURL: alternateURL, animate: animate)
         }
     }
 

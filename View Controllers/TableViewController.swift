@@ -39,17 +39,24 @@ class TableViewController: UITableViewController {
     private var isPastInitialAppearance = false
     private var needsInitialScrollPosition = true
     private var pendingInitialAnchor: (anchor: ScrollAnchor, adjustBottomInset: Bool)?
+    private let showsStatusCards: Bool
+    private var cardActionsLayout = StatusView.CardActionsLayout()
+    private var threadBottomInset: CGFloat = 0
     private weak var parentNavigationController: UINavigationController?
 
     private lazy var dataSource: TableViewDataSource = {
-        .init(tableView: tableView, viewModel: viewModel)
+        .init(tableView: tableView, viewModel: viewModel, showsStatusCards: showsStatusCards) { [weak self] in
+            self?.cardActionsLayout ?? .init()
+        }
     }()
 
     init(viewModel: CollectionViewModel,
          rootViewModel: RootViewModel? = nil,
+         showsStatusCards: Bool = false,
          parentNavigationController: UINavigationController? = nil) {
         self.viewModel = viewModel
         self.rootViewModel = rootViewModel
+        self.showsStatusCards = showsStatusCards
         self.parentNavigationController = parentNavigationController
 
         super.init(style: .plain)
@@ -70,6 +77,10 @@ class TableViewController: UITableViewController {
         tableView.contentInsetAdjustmentBehavior = .always
         tableView.isAccessibilityElement = false
         tableView.shouldGroupAccessibilityChildren = true
+
+        if showsStatusCards {
+            tableView.backgroundColor = StatusTableViewCell.cardPageBackground
+        }
 
         if viewModel.canRefresh {
             refreshControl = UIRefreshControl()
@@ -185,7 +196,8 @@ class TableViewController: UITableViewController {
 
         return cellHeightCaches[tableView.frame.width]?[item]
             ?? item.estimatedHeight(width: tableView.readableContentGuide.layoutFrame.width,
-                                    identityContext: viewModel.identityContext)
+                                    identityContext: viewModel.identityContext,
+                                    statusCardWidth: showsStatusCards ? tableView.bounds.width : nil)
     }
 
     override func tableView(_ tableView: UITableView, shouldHighlightRowAt indexPath: IndexPath) -> Bool {
@@ -205,6 +217,7 @@ class TableViewController: UITableViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
 
+        updateComposeClearance()
         sizeTableHeaderFooterViews()
         setInitialScrollPositionIfNeeded()
     }
@@ -413,6 +426,39 @@ extension TableViewController: ZoomAnimatorDelegate {
 extension TableViewController: ScrollableToTop {
     func scrollToTop(animated: Bool) {
         tableView.scrollToTop(animated: animated)
+    }
+}
+
+extension TableViewController: ComposeClearanceAdjusting {
+    func updateComposeClearance() {
+        guard isViewLoaded else { return }
+
+        let composeInset: CGFloat
+        var actionClearance: CGFloat = 0
+        if let navigation = tabBarController as? MainNavigationViewController, !(viewModel is SearchViewModel) {
+            composeInset = navigation.composeClearance(for: tableView)
+            if showsStatusCards && composeInset > 0 {
+                actionClearance = navigation.composeActionTrailingClearance(for: tableView)
+            }
+        } else {
+            composeInset = 0
+        }
+
+        if showsStatusCards {
+            let layout = StatusView.CardActionsLayout(width: tableView.bounds.width, trailingClearance: actionClearance)
+            if cardActionsLayout != layout {
+                cardActionsLayout = layout
+                for case let cell as StatusTableViewCell in tableView.visibleCells {
+                    cell.cardActionsLayout = layout
+                }
+            }
+        }
+
+        let bottomInset = max(threadBottomInset, composeInset)
+
+        if tableView.contentInset.bottom != bottomInset {
+            tableView.contentInset.bottom = bottomInset
+        }
     }
 }
 
@@ -632,8 +678,9 @@ private extension TableViewController {
         if adjustBottomInset {
             // A short thread still needs enough scroll range to keep its parent at the same position.
             let systemBottomInset = tableView.adjustedContentInset.bottom - tableView.contentInset.bottom
-            tableView.contentInset.bottom = max(
+            threadBottomInset = max(
                 0, targetOffset + tableView.bounds.height - tableView.contentSize.height - systemBottomInset)
+            updateComposeClearance()
         }
 
         restoreContentOffset(y: targetOffset)

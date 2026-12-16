@@ -399,7 +399,7 @@ private extension AccountHeaderView {
 
         addSubview(avatarBackgroundView)
         avatarBackgroundView.translatesAutoresizingMaskIntoConstraints = false
-        avatarBackgroundView.backgroundColor = .systemBackground
+        avatarBackgroundView.backgroundColor = StatusTableViewCell.cardPageBackground
         avatarBackgroundView.layer.cornerRadius = avatarBackgroundViewDimension / 2
 
         avatarBackgroundView.addSubview(avatarImageView)
@@ -580,6 +580,7 @@ private extension AccountHeaderView {
         fieldsStackView.isHidden = true
 
         baseStackView.addArrangedSubview(noteTextView)
+        noteTextView.backgroundColor = .clear
         noteTextView.textContainer.lineBreakMode = .byWordWrapping
         noteTextView.onLinkSelected = { [weak self] url in
             self?.viewModel.accountViewModel?.urlSelected(url)

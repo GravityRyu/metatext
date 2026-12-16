@@ -36,14 +36,15 @@ extension CollectionItem {
         }
     }
 
-    func estimatedHeight(width: CGFloat, identityContext: IdentityContext) -> CGFloat {
+    func estimatedHeight(width: CGFloat, identityContext: IdentityContext, statusCardWidth: CGFloat? = nil) -> CGFloat {
         switch self {
         case let .status(status, configuration, _):
             return StatusView.estimatedHeight(
                 width: width,
                 identityContext: identityContext,
                 status: status,
-                configuration: configuration)
+                configuration: configuration,
+                statusCardWidth: statusCardWidth)
         case let .account(account, configuration, _):
             return AccountView.estimatedHeight(width: width, account: account, configuration: configuration)
         case .loadMore:

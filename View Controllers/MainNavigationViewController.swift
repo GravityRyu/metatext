@@ -7,7 +7,7 @@ import ViewModels
 final class MainNavigationViewController: UITabBarController {
     private let viewModel: NavigationViewModel
     private let rootViewModel: RootViewModel
-    private let composeButtons = NSHashTable<UIBarButtonItem>.weakObjects()
+    private let composeButton = UIButton(configuration: .glass())
     private var cancellables = Set<AnyCancellable>()
 
     init(viewModel: NavigationViewModel, rootViewModel: RootViewModel) {
@@ -26,13 +26,13 @@ final class MainNavigationViewController: UITabBarController {
         super.viewDidLoad()
 
         delegate = self
+        setupComposeButton()
 
         viewModel.identityContext.$appPreferences.map(\.statusWord)
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] statusWord in
-                let label = Self.composeAccessibilityLabel(for: statusWord)
-                self?.composeButtons.allObjects.forEach { $0.accessibilityLabel = label }
+                self?.composeButton.accessibilityLabel = Self.composeAccessibilityLabel(for: statusWord)
             }
             .store(in: &cancellables)
 
@@ -75,6 +75,49 @@ final class MainNavigationViewController: UITabBarController {
 
         viewModel.refreshIdentity()
     }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+
+        updateComposeOverlay()
+    }
+
+    func updateComposeOverlay() {
+        updateComposeButtonVisibility()
+
+        if let pageController = visibleTabController as? UIPageViewController {
+            pageController.viewControllers?.forEach { ($0 as? ComposeClearanceAdjusting)?.updateComposeClearance() }
+        } else {
+            (visibleTabController as? ComposeClearanceAdjusting)?.updateComposeClearance()
+        }
+    }
+
+    func composeClearance(for scrollView: UIScrollView) -> CGFloat {
+        updateComposeButtonVisibility()
+
+        guard !composeButton.isHidden,
+              !composeButton.bounds.isEmpty,
+              let window = composeButton.window,
+              scrollView.window === window
+        else { return 0 }
+
+        let viewportBottom = scrollView.convert(scrollView.bounds, to: view).maxY
+        let systemBottomInset = scrollView.adjustedContentInset.bottom - scrollView.contentInset.bottom
+        let gap = viewportBottom - systemBottomInset - composeButton.frame.minY + .composeButtonSpacing
+
+        return max(0, ceil(gap))
+    }
+
+    func composeActionTrailingClearance(for scrollView: UIScrollView) -> CGFloat {
+        let viewport = scrollView.convert(scrollView.bounds, to: view)
+        let buttonFrame = composeButton.convert(composeButton.bounds, to: view)
+        guard viewport.intersects(buttonFrame) else { return 0 }
+
+        let overlap = scrollView.effectiveUserInterfaceLayoutDirection == .rightToLeft
+            ? buttonFrame.maxX - viewport.minX
+            : viewport.maxX - buttonFrame.minX
+        return ceil(overlap + .compactSpacing / 2)
+    }
 }
 
 extension MainNavigationViewController: UITabBarControllerDelegate {
@@ -88,13 +131,9 @@ extension MainNavigationViewController: UITabBarControllerDelegate {
 
         return true
     }
-}
 
-extension MainNavigationViewController: UINavigationControllerDelegate {
-    func navigationController(_ navigationController: UINavigationController,
-                              willShow viewController: UIViewController,
-                              animated: Bool) {
-        installComposeButton(on: viewController.navigationItem)
+    func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
+        updateComposeOverlay()
     }
 }
 
@@ -127,6 +166,10 @@ private extension MainNavigationViewController {
     static let newStatusViewTag = UUID().hashValue
     static let refreshFromBackgroundDebounceInterval: TimeInterval = 30
 
+    var visibleTabController: UIViewController? {
+        (selectedViewController as? UINavigationController)?.topViewController
+    }
+
     func setupViewControllers(pending: Bool) {
         var controllers: [UIViewController] = [
             TimelinesViewController(
@@ -155,34 +198,54 @@ private extension MainNavigationViewController {
 
         viewControllers = controllers.map { controller in
             controller.navigationItem.leftBarButtonItem = secondaryNavigationButton
-            let navigationController = UINavigationController(rootViewController: controller)
-
-            if showsAuthenticatedTabs {
-                installComposeButton(on: controller.navigationItem)
-                navigationController.delegate = self
-            }
-
-            return navigationController
+            return UINavigationController(rootViewController: controller)
         }
 
         isTabBarHidden = !showsAuthenticatedTabs
+        updateComposeOverlay()
     }
 
-    func installComposeButton(on navigationItem: UINavigationItem) {
-        guard navigationItem.pinnedTrailingGroup == nil else { return }
+    func setupComposeButton() {
+        composeButton.isHidden = true
+        composeButton.accessibilityLabel = Self.composeAccessibilityLabel(
+            for: viewModel.identityContext.appPreferences.statusWord)
+        composeButton.configuration?.cornerStyle = .capsule
+        composeButton.configuration?.image = UIImage(systemName: "pencil")
+        composeButton.configuration?.preferredSymbolConfigurationForImage =
+            UIImage.SymbolConfiguration(pointSize: .composeButtonDimension / 2)
+        composeButton.addAction(UIAction { [weak self] _ in
+            guard let self = self else { return }
 
-        let button = UIBarButtonItem(
-            systemItem: .compose,
-            primaryAction: UIAction { [weak self] _ in
-                guard let self = self else { return }
+            self.viewModel.presentedNewStatusViewModel =
+                self.rootViewModel.newStatusViewModel(identityContext: self.viewModel.identityContext)
+        }, for: .primaryActionTriggered)
 
-                self.viewModel.presentedNewStatusViewModel =
-                    self.rootViewModel.newStatusViewModel(identityContext: self.viewModel.identityContext)
-            })
+        view.addSubview(composeButton)
+        composeButton.translatesAutoresizingMaskIntoConstraints = false
 
-        button.accessibilityLabel = Self.composeAccessibilityLabel(for: viewModel.identityContext.appPreferences.statusWord)
-        navigationItem.pinnedTrailingGroup = UIBarButtonItemGroup(barButtonItems: [button], representativeItem: nil)
-        composeButtons.add(button)
+        NSLayoutConstraint.activate([
+            composeButton.widthAnchor.constraint(equalToConstant: .composeButtonDimension),
+            composeButton.heightAnchor.constraint(equalTo: composeButton.widthAnchor),
+            composeButton.trailingAnchor.constraint(
+                equalTo: contentLayoutGuide.trailingAnchor,
+                constant: -.composeButtonSpacing),
+            composeButton.bottomAnchor.constraint(
+                equalTo: contentLayoutGuide.bottomAnchor,
+                constant: -.composeButtonSpacing)
+        ])
+    }
+
+    func updateComposeButtonVisibility() {
+        let isSearching = (visibleTabController as? ExploreViewController)?.isPresentingSearch ?? false
+        let hideCompose = isTabBarHidden || isSearching
+
+        if composeButton.isHidden != hideCompose {
+            composeButton.isHidden = hideCompose
+        }
+
+        if !hideCompose, view.subviews.last !== composeButton {
+            view.bringSubviewToFront(composeButton)
+        }
     }
 
     static func composeAccessibilityLabel(for statusWord: AppPreferences.StatusWord) -> String {
@@ -256,4 +319,8 @@ private extension MainNavigationViewController {
             dismiss(animated: true)
         }
     }
+}
+
+protocol ComposeClearanceAdjusting: AnyObject {
+    func updateComposeClearance()
 }

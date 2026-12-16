@@ -5,6 +5,8 @@ import UIKit
 import ViewModels
 
 final class ExploreViewController: UICollectionViewController {
+    private(set) var isPresentingSearch = false
+
     private let webfingerIndicatorView = WebfingerIndicatorView()
     private let viewModel: ExploreViewModel
     private let rootViewModel: RootViewModel
@@ -56,6 +58,7 @@ final class ExploreViewController: UICollectionViewController {
 
         let searchController = UISearchController(searchResultsController: searchResultsController)
 
+        searchController.delegate = self
         searchController.searchResultsUpdater = self
         searchController.searchBar.keyboardType = .twitter
         navigationItem.searchController = searchController
@@ -101,6 +104,12 @@ final class ExploreViewController: UICollectionViewController {
         viewModel.refresh()
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+
+        updateComposeClearance()
+    }
+
     override func collectionView(_ collectionView: UICollectionView,
                                  shouldHighlightItemAt indexPath: IndexPath) -> Bool {
         dataSource.itemIdentifier(for: indexPath) != .instance
@@ -110,6 +119,31 @@ final class ExploreViewController: UICollectionViewController {
         guard let item = dataSource.itemIdentifier(for: indexPath) else { return }
 
         viewModel.select(item: item)
+    }
+}
+
+extension ExploreViewController: UISearchControllerDelegate {
+    func willPresentSearchController(_ searchController: UISearchController) {
+        isPresentingSearch = true
+        (tabBarController as? MainNavigationViewController)?.updateComposeOverlay()
+    }
+
+    func didDismissSearchController(_ searchController: UISearchController) {
+        isPresentingSearch = false
+        (tabBarController as? MainNavigationViewController)?.updateComposeOverlay()
+    }
+}
+
+extension ExploreViewController: ComposeClearanceAdjusting {
+    func updateComposeClearance() {
+        guard isViewLoaded else { return }
+
+        let navigation = tabBarController as? MainNavigationViewController
+        let bottomInset = navigation?.composeClearance(for: collectionView) ?? 0
+
+        if collectionView.contentInset.bottom != bottomInset {
+            collectionView.contentInset.bottom = bottomInset
+        }
     }
 }
 

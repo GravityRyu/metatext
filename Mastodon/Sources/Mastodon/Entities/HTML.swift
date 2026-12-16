@@ -12,6 +12,10 @@ public struct HTML: Hashable {
     public let attributed: NSAttributedString
 }
 
+extension NSAttributedString.Key {
+    static let mastodonCode = Self("com.metabolist.metatext.code")
+}
+
 extension HTML: Codable {
     public init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
@@ -53,6 +57,9 @@ private final class HTMLParser: NSObject {
     private var attributesStack = [[String: String]]()
     private var currentLink: Link?
     private var links = Set<Link>()
+    private var codeDepth = 0
+    private var codeStart = 0
+    private var codeRanges = [NSRange]()
     private static let containerTag = "com.metabolist.metatext.container-tag"
     private static let openingContainerTag = "<\(containerTag)>"
     private static let closingContainerTag = "</\(containerTag)>"
@@ -80,6 +87,9 @@ private final class HTMLParser: NSObject {
                                           value: link.href,
                                           range: .init(location: link.location, length: link.length))
         }
+        for range in codeRanges {
+            attributedString.addAttribute(.mastodonCode, value: true, range: range)
+        }
 
         return attributedString
     }
@@ -93,6 +103,11 @@ extension HTMLParser: XMLParserDelegate {
                 attributes attributeDict: [String: String] = [:]) {
         attributesStack.append(attributeDict)
 
+        if elementName == "code" || elementName == "pre" {
+            if codeDepth == 0 { codeStart = constructedString.utf16.count }
+            codeDepth += 1
+        }
+
         if elementName == "a", let hrefString = attributeDict["href"], let href = URL(unicodeString: hrefString) {
             currentLink = Link(href: href, location: constructedString.utf16.count)
         } else if elementName == "br" {
@@ -105,6 +120,14 @@ extension HTMLParser: XMLParserDelegate {
                 namespaceURI: String?,
                 qualifiedName qName: String?) {
         let attributes = attributesStack.removeLast()
+
+        if elementName == "code" || elementName == "pre" {
+            codeDepth -= 1
+            if codeDepth == 0 {
+                let length = constructedString.utf16.count - codeStart
+                codeRanges.append(NSRange(location: codeStart, length: length))
+            }
+        }
 
         if attributes["class"] == "ellipsis" {
             constructedString.append("…")
