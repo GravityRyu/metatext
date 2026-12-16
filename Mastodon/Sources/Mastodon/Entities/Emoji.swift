@@ -29,7 +29,7 @@ public extension Emoji {
 
         for text in [displayed.content.attributed, NSAttributedString(string: displayed.spoilerText)] {
             for (_, emoji) in matchingTokens(in: text, catalog: localCatalog)
-                where !emoji.shortcode.contains("@") && known.insert(emoji.shortcode).inserted {
+            where !emoji.shortcode.contains("@") && known.insert(emoji.shortcode).inserted {
                 resolved.append(emoji)
             }
         }
@@ -38,7 +38,7 @@ public extension Emoji {
     }
 
     private static func matchingTokens(in text: NSAttributedString, catalog: [String: Emoji])
-        -> [(range: NSRange, emoji: Emoji)] {
+    -> [(range: NSRange, emoji: Emoji)] {
         guard !catalog.isEmpty else { return [] }
 
         let string = text.string
@@ -84,7 +84,7 @@ public extension Emoji {
             var emojis = [Emoji]()
 
             while !container.isAtEnd {
-                if let emoji = try container.decode(ImagePayload.self).emoji {
+                if let emoji = try container.decode(EmojiImagePayload.self).emoji {
                     emojis.append(emoji)
                 }
             }
@@ -105,54 +105,52 @@ extension KeyedDecodingContainer {
     }
 }
 
-private extension Emoji {
-    struct ImagePayload: Decodable {
-        let shortcode: String?
-        let staticUrl: String?
-        let url: String?
-        let visibleInPicker: Bool
-        let category: String?
+private struct EmojiImagePayload: Decodable {
+    let shortcode: String?
+    let staticUrl: String?
+    let url: String?
+    let visibleInPicker: Bool
+    let category: String?
 
-        private enum CodingKeys: String, CodingKey {
-            case shortcode, staticUrl, url, visibleInPicker, category
-        }
+    private enum CodingKeys: String, CodingKey {
+        case shortcode, staticUrl, url, visibleInPicker, category
+    }
 
-        init(from decoder: Decoder) {
-            let container = try? decoder.container(keyedBy: CodingKeys.self)
+    init(from decoder: Decoder) {
+        let container = try? decoder.container(keyedBy: CodingKeys.self)
 
-            shortcode = try? container?.decode(String.self, forKey: .shortcode)
-            staticUrl = try? container?.decode(String.self, forKey: .staticUrl)
-            url = try? container?.decode(String.self, forKey: .url)
-            visibleInPicker = (try? container?.decode(Bool.self, forKey: .visibleInPicker)) ?? false
-            category = try? container?.decode(String.self, forKey: .category)
-        }
+        shortcode = try? container?.decode(String.self, forKey: .shortcode)
+        staticUrl = try? container?.decode(String.self, forKey: .staticUrl)
+        url = try? container?.decode(String.self, forKey: .url)
+        visibleInPicker = (try? container?.decode(Bool.self, forKey: .visibleInPicker)) ?? false
+        category = try? container?.decode(String.self, forKey: .category)
+    }
 
-        var emoji: Emoji? {
-            guard let shortcode, !shortcode.isEmpty,
-                  shortcode.rangeOfCharacter(from: .whitespacesAndNewlines.union(.controlCharacters)) == nil,
-                  !shortcode.contains(":") else { return nil }
+    var emoji: Emoji? {
+        guard let shortcode, !shortcode.isEmpty,
+              shortcode.rangeOfCharacter(from: .whitespacesAndNewlines.union(.controlCharacters)) == nil,
+              !shortcode.contains(":") else { return nil }
 
-            let staticImage = Self.imageURL(staticUrl)
-            let animatedImage = Self.imageURL(url)
-            guard let staticUrl = staticImage ?? animatedImage,
-                  let url = animatedImage ?? staticImage else { return nil }
+        let staticImage = Self.imageURL(staticUrl)
+        let animatedImage = Self.imageURL(url)
+        guard let staticUrl = staticImage ?? animatedImage,
+              let url = animatedImage ?? staticImage else { return nil }
 
-            return Emoji(
-                shortcode: shortcode,
-                staticUrl: staticUrl,
-                url: url,
-                visibleInPicker: visibleInPicker,
-                category: category)
-        }
+        return Emoji(
+            shortcode: shortcode,
+            staticUrl: staticUrl,
+            url: url,
+            visibleInPicker: visibleInPicker,
+            category: category)
+    }
 
-        private static func imageURL(_ value: String?) -> UnicodeURL? {
-            guard let raw = value?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  raw.rangeOfCharacter(from: .controlCharacters) == nil,
-                  let url = URL(unicodeString: raw),
-                  let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
-                  let host = url.host, !host.isEmpty else { return nil }
+    private static func imageURL(_ value: String?) -> UnicodeURL? {
+        guard let raw = value?.trimmingCharacters(in: .whitespacesAndNewlines),
+              raw.rangeOfCharacter(from: .controlCharacters) == nil,
+              let url = URL(unicodeString: raw),
+              let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              let host = url.host, !host.isEmpty else { return nil }
 
-            return UnicodeURL(raw: raw, url: url)
-        }
+        return UnicodeURL(raw: raw, url: url)
     }
 }

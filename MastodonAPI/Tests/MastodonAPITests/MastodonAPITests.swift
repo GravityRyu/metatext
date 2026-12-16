@@ -170,18 +170,9 @@ final class MastodonAPITests: XCTestCase {
     }
 
     func testOwnPostUsesLateLocalCatalogButRemoteBoostDoesNotBorrowIt() throws {
-        let timeline = try XCTUnwrap(JSONSerialization.jsonObject(with: StubData.timeline) as? [[String: Any]])
-        var local = try XCTUnwrap(timeline.first)
+        var local = try localEmojiStatusPayload()
         let author = try XCTUnwrap(local["account"] as? [String: Any])
         let accountID = try XCTUnwrap(author["id"] as? String)
-        local["id"] = "own-gts-post"
-        local["emojis"] = nil
-        local["reblog"] = NSNull()
-        local["content"] = """
-            <p>中文：:wave-hi::海風:，👩🏽‍💻 :wave-hi:！<code>:code:</code>
-            <a href="https://example.invalid/:link:">:link:</a> :remote@other.example: :unknown:</p>
-            """
-        local["spoiler_text"] = ":warning:"
 
         let asset = "https://example.invalid/emojis/fallback.png"
         let rows = ["wave-hi", "海風", "code", "link", "remote@other.example", "warning"]
@@ -307,6 +298,20 @@ final class MastodonAPITests: XCTestCase {
 }
 
 private extension MastodonAPITests {
+    private func localEmojiStatusPayload() throws -> [String: Any] {
+        let timeline = try XCTUnwrap(JSONSerialization.jsonObject(with: StubData.timeline) as? [[String: Any]])
+        var local = try XCTUnwrap(timeline.first)
+        local["id"] = "own-gts-post"
+        local["emojis"] = nil
+        local["reblog"] = NSNull()
+        local["content"] = """
+            <p>中文：:wave-hi::海風:，👩🏽‍💻 :wave-hi:！<code>:code:</code>
+            <a href="https://example.invalid/:link:">:link:</a> :remote@other.example: :unknown:</p>
+            """
+        local["spoiler_text"] = ":warning:"
+        return local
+    }
+
     private func timelineWithMixedEmojis() throws -> [[String: Any]] {
         var timeline = try XCTUnwrap(JSONSerialization.jsonObject(with: StubData.timeline) as? [[String: Any]])
         let first = try XCTUnwrap(timeline.first)
@@ -483,9 +488,9 @@ private final class NoRedirects: NSObject, URLSessionTaskDelegate {
 }
 
 private final class TrendingTagsStub: URLProtocol {
-    override class func canInit(with request: URLRequest) -> Bool { true }
+    override static func canInit(with request: URLRequest) -> Bool { true }
 
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
         guard let url = request.url else {

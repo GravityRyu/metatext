@@ -242,6 +242,25 @@ final class AccountHeaderView: UIView {
 
         let accessibilityLayout = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         updateRelationshipLayout(contentWidth: contentWidth, accessibilityLayout: accessibilityLayout)
+        updateIdentityLayout(contentWidth: contentWidth, accessibilityLayout: accessibilityLayout)
+        updateCollectionLayout(contentWidth: contentWidth, accessibilityLayout: accessibilityLayout)
+    }
+}
+
+private extension AccountHeaderView {
+    static let avatarDimension = CGFloat.avatarDimension * 2
+    static let avatarBackgroundDimension = avatarDimension + .compactSpacing * 2
+    static let minimumSideMargin = ContentCardStyle.margins.leading
+    static let missingHeaderImageSize = CGSize(width: 1, height: 1)
+    static let joinedDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+
+        formatter.dateStyle = .short
+
+        return formatter
+    }()
+
+    func updateIdentityLayout(contentWidth: CGFloat, accessibilityLayout: Bool) {
         let accountItems = [accountLabel, followsYouLabel, mutedLabel, blockedLabel] as [UIView]
         let visibleAccountItems = (accountItems + [lockedImageView]).filter { !$0.isHidden }
         let accountWidth = visibleAccountItems.reduce(CGFloat.zero) { width, item in
@@ -275,7 +294,9 @@ final class AccountHeaderView: UIView {
         for case let field as AccountFieldView in fieldsStackView.arrangedSubviews {
             field.setStackedLayout(stackFields)
         }
+    }
 
+    func updateCollectionLayout(contentWidth: CGFloat, accessibilityLayout: Bool) {
         let tabWidth = contentWidth + ContentCardStyle.padding * 2
         let statusWord = viewModel.identityContext.appPreferences.statusWord
         let segmentFont = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traitCollection)
@@ -296,20 +317,6 @@ final class AccountHeaderView: UIView {
             collectionMenuButton.isHidden = !showCollectionMenu
         }
     }
-}
-
-private extension AccountHeaderView {
-    static let avatarDimension = CGFloat.avatarDimension * 2
-    static let avatarBackgroundDimension = avatarDimension + .compactSpacing * 2
-    static let minimumSideMargin = ContentCardStyle.margins.leading
-    static let missingHeaderImageSize = CGSize(width: 1, height: 1)
-    static let joinedDateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-
-        formatter.dateStyle = .short
-
-        return formatter
-    }()
 
     func updateRelationshipLayout(contentWidth: CGFloat, accessibilityLayout: Bool) {
         let visibleButtons = relationshipButtonsStackView.arrangedSubviews
@@ -446,7 +453,6 @@ private extension AccountHeaderView {
             })
     }
 
-    // swiftlint:disable:next function_body_length
     func initialSetup() {
         let identityPanel = UIView()
         let identityStackView = UIStackView()
@@ -456,225 +462,26 @@ private extension AccountHeaderView {
         insetsLayoutMarginsFromSafeArea = false
         directionalLayoutMargins = .init(top: 0, leading: sideMargin, bottom: 0, trailing: sideMargin)
 
-        addSubview(headerImageBackgroundView)
-        headerImageBackgroundView.translatesAutoresizingMaskIntoConstraints = false
-        headerImageBackgroundView.backgroundColor = .secondarySystemBackground
-
-        addSubview(headerImageView)
-        headerImageView.translatesAutoresizingMaskIntoConstraints = false
-        headerImageView.contentMode = .scaleAspectFill
-        headerImageView.clipsToBounds = true
-        headerImageView.isUserInteractionEnabled = true
-
-        headerImageView.addSubview(headerButton)
-        headerButton.translatesAutoresizingMaskIntoConstraints = false
-        headerButton.setBackgroundImage(.highlightedButtonBackground, for: .highlighted)
-
-        headerButton.addAction(UIAction { [weak self] _ in self?.viewModel.presentHeader() }, for: .touchUpInside)
-        headerButton.isEnabled = false
-
-        let avatarBackgroundViewDimension = Self.avatarBackgroundDimension
-
-        addSubview(avatarBackgroundView)
-        avatarBackgroundView.translatesAutoresizingMaskIntoConstraints = false
-        avatarBackgroundView.backgroundColor = ContentCardStyle.pageBackground
-        avatarBackgroundView.layer.cornerRadius = avatarBackgroundViewDimension / 2
-
-        avatarBackgroundView.addSubview(avatarImageView)
-        avatarImageView.translatesAutoresizingMaskIntoConstraints = false
-        avatarImageView.contentMode = .scaleAspectFill
-        avatarImageView.clipsToBounds = true
-        avatarImageView.isUserInteractionEnabled = true
-        avatarImageView.layer.cornerRadius = Self.avatarDimension / 2
-
-        avatarImageView.addSubview(avatarButton)
-        avatarButton.translatesAutoresizingMaskIntoConstraints = false
-        avatarButton.setBackgroundImage(.highlightedButtonBackground, for: .highlighted)
-
-        avatarButton.addAction(UIAction { [weak self] _ in
-            guard let self = self, let url = self.avatarImageView.loadedURL else { return }
-            self.avatarImageView.tag = url.hashValue
-            self.viewModel.presentAvatar(at: url)
-        }, for: .touchUpInside)
-
-        addSubview(relationshipButtonsStackView)
-        relationshipButtonsStackView.translatesAutoresizingMaskIntoConstraints = false
-        relationshipButtonsStackView.isHidden = true
-        relationshipButtonsStackView.spacing = .compactSpacing
-        relationshipButtonsStackView.alignment = .center
-        relationshipButtonsStackView.addArrangedSubview(UIView())
-
-        for button in [directMessageButton, notifyButton, unnotifyButton, followButton, unfollowButton] {
-            relationshipButtonsStackView.addArrangedSubview(button)
-            var configuration = UIButton.Configuration.filled()
-            configuration.cornerStyle = .capsule
-            configuration.baseBackgroundColor = .secondarySystemFill
-            configuration.baseForegroundColor = tintColor
-            configuration.contentInsets = .init(
-                top: .compactSpacing,
-                leading: .defaultSpacing,
-                bottom: .compactSpacing,
-                trailing: .defaultSpacing)
-            configuration.imagePadding = .compactSpacing
-            configuration.titleLineBreakMode = .byWordWrapping
-            configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
-                var attributes = attributes
-                attributes.font = .preferredFont(forTextStyle: .headline)
-                return attributes
-            }
-            button.configuration = configuration
-            button.titleLabel?.adjustsFontForContentSizeCategory = true
-            let minimumHeight = button.heightAnchor.constraint(greaterThanOrEqualToConstant: .minimumButtonDimension)
-            minimumHeight.priority = .justBelowMax
-            minimumHeight.isActive = true
-        }
-
-        directMessageButton.configuration?.image = UIImage(systemName: "envelope")
-        directMessageButton.accessibilityLabel = NSLocalizedString("account.direct-message", comment: "")
-        directMessageButton.addAction(
-            UIAction { [weak self] _ in self?.viewModel.sendDirectMessage() },
-            for: .touchUpInside)
-
-        followButton.configuration?.image = UIImage(systemName: "person.badge.plus")
-        followButton.isHidden = true
-        followButton.addAction(
-            UIAction { [weak self] _ in self?.viewModel.accountViewModel?.follow() },
-            for: .touchUpInside)
-
-        unfollowButton.configuration?.image = UIImage(systemName: "checkmark")
-        unfollowButton.configuration?.title = NSLocalizedString("account.following", comment: "")
-        unfollowButton.isHidden = true
-        unfollowButton.addAction(
-            UIAction { [weak self] _ in self?.viewModel.accountViewModel?.confirmUnfollow() },
-            for: .touchUpInside)
-
-        notifyButton.configuration?.image = UIImage(systemName: "bell")
-        notifyButton.accessibilityLabel = NSLocalizedString("account.notify", comment: "")
-        notifyButton.configuration?.baseForegroundColor = .secondaryLabel
-        notifyButton.isHidden = true
-        notifyButton.addAction(
-            UIAction { [weak self] _ in self?.viewModel.accountViewModel?.notify() },
-            for: .touchUpInside)
-
-        unnotifyButton.configuration?.image = UIImage(systemName: "bell.fill")
-        unnotifyButton.accessibilityLabel = NSLocalizedString("account.unnotify", comment: "")
-        unnotifyButton.isHidden = true
-        unnotifyButton.addAction(
-            UIAction { [weak self] _ in self?.viewModel.accountViewModel?.unnotify() },
-            for: .touchUpInside)
-
+        configureArtwork(avatarDimension: Self.avatarDimension,
+                         avatarBackgroundDimension: Self.avatarBackgroundDimension)
+        configureRelationshipButtons()
         updateRelationshipSymbols()
+        configureIdentityPanel(identityPanel,
+                               stackView: identityStackView,
+                               accountSpacer: accountSpacer,
+                               statisticsSpacer: statisticsSpacer)
+        configureBottomControls(in: identityStackView, tabsStackView: tabsStackView)
+        configureRelationshipButtonWidths()
+        constrainRelationshipRows(to: identityPanel)
+        constrainHeaderContent(
+            identityPanel: identityPanel,
+            identityStackView: identityStackView,
+            tabsStackView: tabsStackView,
+            avatarDimension: Self.avatarDimension,
+            avatarBackgroundDimension: Self.avatarBackgroundDimension)
+    }
 
-        addSubview(identityPanel)
-        identityPanel.translatesAutoresizingMaskIntoConstraints = false
-        identityPanel.insetsLayoutMarginsFromSafeArea = false
-        ContentCardStyle.installBackground(in: identityPanel)
-        identityPanel.addSubview(identityStackView)
-        identityStackView.translatesAutoresizingMaskIntoConstraints = false
-        identityStackView.axis = .vertical
-        identityStackView.spacing = .defaultSpacing
-
-        identityStackView.addArrangedSubview(displayNameLabel)
-        displayNameLabel.numberOfLines = 0
-        displayNameLabel.lineBreakMode = .byWordWrapping
-        displayNameLabel.font = .preferredFont(forTextStyle: .headline)
-        displayNameLabel.adjustsFontForContentSizeCategory = true
-
-        identityStackView.addArrangedSubview(accountStackView)
-        accountStackView.spacing = .compactSpacing
-        accountStackView.alignment = .center
-        accountStackView.isAccessibilityElement = true
-
-        let accountIdentityStackView = UIStackView(arrangedSubviews: [accountLabel, lockedImageView])
-        accountIdentityStackView.alignment = .firstBaseline
-        accountIdentityStackView.spacing = .compactSpacing
-        accountStackView.addArrangedSubview(accountIdentityStackView)
-        accountLabel.numberOfLines = 0
-        accountLabel.lineBreakMode = .byCharWrapping
-        accountLabel.font = .preferredFont(forTextStyle: .subheadline)
-        accountLabel.adjustsFontForContentSizeCategory = true
-        accountLabel.textColor = .secondaryLabel
-
-        lockedImageView.image = UIImage(
-            systemName: "lock.fill",
-            withConfiguration: UIImage.SymbolConfiguration(scale: .small))
-        lockedImageView.tintColor = .secondaryLabel
-        lockedImageView.contentMode = .scaleAspectFit
-        lockedImageView.setContentHuggingPriority(.required, for: .horizontal)
-        lockedImageView.setContentCompressionResistancePriority(.required, for: .horizontal)
-
-        accountStackView.addArrangedSubview(followsYouLabel)
-        followsYouLabel.text = NSLocalizedString("account.follows-you", comment: "")
-        followsYouLabel.isHidden = true
-
-        accountStackView.addArrangedSubview(mutedLabel)
-        mutedLabel.text = NSLocalizedString("account.muted", comment: "")
-        mutedLabel.isHidden = true
-
-        accountStackView.addArrangedSubview(blockedLabel)
-        blockedLabel.text = NSLocalizedString("account.blocked", comment: "")
-        blockedLabel.isHidden = true
-
-        for label in [followsYouLabel, mutedLabel, blockedLabel] {
-            label.numberOfLines = 0
-            label.lineBreakMode = .byWordWrapping
-            label.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
-        }
-        accountStackView.addArrangedSubview(accountSpacer)
-
-        identityStackView.addArrangedSubview(statusCountJoinedStackView)
-        statusCountJoinedStackView.spacing = .compactSpacing
-        statusCountJoinedStackView.alignment = .firstBaseline
-
-        statusCountJoinedStackView.addArrangedSubview(statusCountLabel)
-        statusCountLabel.numberOfLines = 0
-        statusCountLabel.font = .preferredFont(forTextStyle: .footnote)
-        statusCountLabel.adjustsFontForContentSizeCategory = true
-        statusCountLabel.textColor = .secondaryLabel
-
-        statusCountJoinedStackView.addArrangedSubview(statusCountJoinedSeparatorLabel)
-        statusCountJoinedSeparatorLabel.font = .preferredFont(forTextStyle: .footnote)
-        statusCountJoinedSeparatorLabel.adjustsFontForContentSizeCategory = true
-        statusCountJoinedSeparatorLabel.textColor = .secondaryLabel
-        statusCountJoinedSeparatorLabel.setContentHuggingPriority(.required, for: .horizontal)
-        statusCountJoinedSeparatorLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
-        statusCountJoinedSeparatorLabel.text = "•"
-        statusCountJoinedSeparatorLabel.isAccessibilityElement = false
-
-        statusCountJoinedStackView.addArrangedSubview(joinedLabel)
-        joinedLabel.numberOfLines = 0
-        joinedLabel.font = .preferredFont(forTextStyle: .footnote)
-        joinedLabel.adjustsFontForContentSizeCategory = true
-        joinedLabel.textColor = .secondaryLabel
-
-        statusCountJoinedStackView.addArrangedSubview(statisticsSpacer)
-
-        identityStackView.addArrangedSubview(fieldsStackView)
-        fieldsStackView.axis = .vertical
-        fieldsStackView.spacing = .hairline
-        fieldsStackView.backgroundColor = .separator
-        fieldsStackView.isHidden = true
-
-        identityStackView.addArrangedSubview(noteTextView)
-        noteTextView.backgroundColor = .clear
-        noteTextView.textContainer.lineBreakMode = .byWordWrapping
-        noteTextView.onLinkSelected = { [weak self] url in
-            self?.viewModel.accountViewModel?.urlSelected(url)
-        }
-
-        identityStackView.addArrangedSubview(followStackView)
-        followStackView.distribution = .fillEqually
-
-        followingButton.addAction(
-            UIAction { [weak self] _ in self?.viewModel.accountViewModel?.followingSelected() },
-            for: .touchUpInside)
-        followStackView.addArrangedSubview(followingButton)
-
-        followersButton.addAction(
-            UIAction { [weak self] _ in self?.viewModel.accountViewModel?.followersSelected() },
-            for: .touchUpInside)
-        followStackView.addArrangedSubview(followersButton)
-
+    func configureBottomControls(in identityStackView: UIStackView, tabsStackView: UIStackView) {
         configureCollectionControls()
         addSubview(tabsStackView)
         tabsStackView.translatesAutoresizingMaskIntoConstraints = false
@@ -699,11 +506,9 @@ private extension AccountHeaderView {
         unavailableLabel.numberOfLines = 0
         unavailableLabel.text = NSLocalizedString("account.unavailable", comment: "")
         unavailableLabel.isHidden = true
+    }
 
-        let headerImageAspectRatioConstraint = headerImageView.heightAnchor.constraint(
-            equalTo: headerImageView.widthAnchor,
-            multiplier: 1 / 3)
-
+    func configureRelationshipButtonWidths() {
         for button in [directMessageButton, notifyButton, unnotifyButton] {
             let width = button.widthAnchor.constraint(equalTo: button.heightAnchor)
             width.priority = .defaultHigh
@@ -716,17 +521,16 @@ private extension AccountHeaderView {
             width.priority = .justBelowMax
             width.isActive = true
         }
+    }
 
-        let tabsBottom = tabsStackView.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -.defaultSpacing)
-        tabsBottom.priority = .justBelowMax
-        let panelGuide = identityPanel.layoutMarginsGuide
+    func constrainRelationshipRows(to identityPanel: UIView) {
         actionsBesideAvatar = [
             relationshipButtonsStackView.leadingAnchor.constraint(
                 equalTo: avatarBackgroundView.trailingAnchor,
                 constant: .defaultSpacing),
             relationshipButtonsStackView.centerYAnchor.constraint(
                 equalTo: headerImageView.bottomAnchor,
-                constant: avatarBackgroundViewDimension / 4),
+                constant: Self.avatarBackgroundDimension / 4),
             identityPanel.topAnchor.constraint(equalTo: avatarBackgroundView.bottomAnchor, constant: .compactSpacing)
         ]
         actionsBelowAvatar = [
@@ -739,51 +543,5 @@ private extension AccountHeaderView {
                 constant: .compactSpacing)
         ]
         NSLayoutConstraint.activate(actionsBesideAvatar)
-
-        NSLayoutConstraint.activate([
-            headerImageAspectRatioConstraint,
-            headerImageView.topAnchor.constraint(equalTo: topAnchor),
-            headerImageView.leadingAnchor.constraint(equalTo: leadingAnchor),
-            headerImageView.trailingAnchor.constraint(equalTo: trailingAnchor),
-            headerImageBackgroundView.leadingAnchor.constraint(equalTo: headerImageView.leadingAnchor),
-            headerImageBackgroundView.topAnchor.constraint(equalTo: headerImageView.topAnchor),
-            headerImageBackgroundView.trailingAnchor.constraint(equalTo: headerImageView.trailingAnchor),
-            headerImageBackgroundView.bottomAnchor.constraint(equalTo: headerImageView.bottomAnchor),
-            headerButton.leadingAnchor.constraint(equalTo: headerImageView.leadingAnchor),
-            headerButton.topAnchor.constraint(equalTo: headerImageView.topAnchor),
-            headerButton.bottomAnchor.constraint(equalTo: headerImageView.bottomAnchor),
-            headerButton.trailingAnchor.constraint(equalTo: headerImageView.trailingAnchor),
-            avatarBackgroundView.heightAnchor.constraint(equalToConstant: avatarBackgroundViewDimension),
-            avatarBackgroundView.widthAnchor.constraint(equalToConstant: avatarBackgroundViewDimension),
-            avatarBackgroundView.leadingAnchor.constraint(equalTo: layoutMarginsGuide.leadingAnchor),
-            avatarBackgroundView.centerYAnchor.constraint(equalTo: headerImageView.bottomAnchor),
-            avatarImageView.heightAnchor.constraint(equalToConstant: Self.avatarDimension),
-            avatarImageView.widthAnchor.constraint(equalToConstant: Self.avatarDimension),
-            avatarImageView.centerXAnchor.constraint(equalTo: avatarBackgroundView.centerXAnchor),
-            avatarImageView.centerYAnchor.constraint(equalTo: avatarBackgroundView.centerYAnchor),
-            avatarButton.leadingAnchor.constraint(equalTo: avatarImageView.leadingAnchor),
-            avatarButton.topAnchor.constraint(equalTo: avatarImageView.topAnchor),
-            avatarButton.bottomAnchor.constraint(equalTo: avatarImageView.bottomAnchor),
-            avatarButton.trailingAnchor.constraint(equalTo: avatarImageView.trailingAnchor),
-            relationshipButtonsStackView.trailingAnchor.constraint(equalTo: layoutMarginsGuide.trailingAnchor),
-            identityPanel.leadingAnchor.constraint(
-                equalTo: layoutMarginsGuide.leadingAnchor,
-                constant: -ContentCardStyle.margins.leading),
-            identityPanel.trailingAnchor.constraint(
-                equalTo: layoutMarginsGuide.trailingAnchor,
-                constant: ContentCardStyle.margins.trailing),
-            identityStackView.topAnchor.constraint(equalTo: panelGuide.topAnchor),
-            identityStackView.leadingAnchor.constraint(equalTo: panelGuide.leadingAnchor),
-            identityStackView.trailingAnchor.constraint(equalTo: panelGuide.trailingAnchor),
-            identityStackView.bottomAnchor.constraint(equalTo: panelGuide.bottomAnchor),
-            tabsStackView.topAnchor.constraint(equalTo: identityPanel.bottomAnchor, constant: .compactSpacing),
-            tabsStackView.leadingAnchor.constraint(
-                equalTo: layoutMarginsGuide.leadingAnchor,
-                constant: -ContentCardStyle.padding),
-            tabsStackView.trailingAnchor.constraint(
-                equalTo: layoutMarginsGuide.trailingAnchor,
-                constant: ContentCardStyle.padding),
-            tabsBottom
-        ])
     }
 }

@@ -87,11 +87,11 @@ extension AuthenticatedWebViewService {
 
 private extension AuthenticatedWebViewService {
     struct NodeInfo: Decodable {
-        struct Software: Decodable {
-            let name: String
-        }
+        let software: NodeInfoSoftware
+    }
 
-        let software: Software
+    struct NodeInfoSoftware: Decodable {
+        let name: String
     }
 }
 

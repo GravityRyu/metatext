@@ -66,6 +66,20 @@ final class ExploreDataSource: UICollectionViewDiffableDataSource<ExploreViewMod
             $0.dequeueConfiguredReusableSupplementary(using: headerRegistration, for: $2)
         }
 
+        bind(to: viewModel)
+    }
+
+    override func apply(_ snapshot: NSDiffableDataSourceSnapshot<ExploreViewModel.Section, ExploreViewModel.Item>,
+                        animatingDifferences: Bool = true,
+                        completion: (() -> Void)? = nil) {
+        updateQueue.async {
+            super.apply(snapshot, animatingDifferences: animatingDifferences, completion: completion)
+        }
+    }
+}
+
+private extension ExploreDataSource {
+    func bind(to viewModel: ExploreViewModel) {
         viewModel.$trends.combineLatest(viewModel.$instanceViewModel)
             .sink { [weak self] in self?.update(tags: $0, instanceViewModel: $1) }
             .store(in: &cancellables)
@@ -81,16 +95,6 @@ final class ExploreDataSource: UICollectionViewDiffableDataSource<ExploreViewMod
             .store(in: &cancellables)
     }
 
-    override func apply(_ snapshot: NSDiffableDataSourceSnapshot<ExploreViewModel.Section, ExploreViewModel.Item>,
-                        animatingDifferences: Bool = true,
-                        completion: (() -> Void)? = nil) {
-        updateQueue.async {
-            super.apply(snapshot, animatingDifferences: animatingDifferences, completion: completion)
-        }
-    }
-}
-
-private extension ExploreDataSource {
     func update(tags: [Tag], instanceViewModel: InstanceViewModel?, refreshInstance: Bool = false) {
         var newsnapshot = NSDiffableDataSourceSnapshot<ExploreViewModel.Section, ExploreViewModel.Item>()
 

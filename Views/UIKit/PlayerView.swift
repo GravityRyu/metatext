@@ -4,7 +4,7 @@ import AVKit
 import UIKit
 
 final class PlayerView: UIView {
-    override class var layerClass: AnyClass {
+    override static var layerClass: AnyClass {
         AVPlayerLayer.self
     }
 

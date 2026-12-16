@@ -64,25 +64,32 @@ extension LiveKeychain: Keychain {
         try? deleteKey(applicationTag: applicationTag)
 
         var attributes = attributes
-        var error: Unmanaged<CFError>?
+        var accessControlError: Unmanaged<CFError>?
 
         guard let accessControl = SecAccessControlCreateWithFlags(
                 kCFAllocatorDefault,
                 kSecAttrAccessibleAfterFirstUnlock,
                 [],
-                &error)
-        else { throw error?.takeRetainedValue() ?? NSError() }
+                &accessControlError)
+        else { throw securityError(accessControlError, fallback: errSecParam) }
 
         attributes[kSecPrivateKeyAttrs as String] = [
             kSecAttrIsPermanent as String: true,
             kSecAttrApplicationTag as String: Data(applicationTag.utf8),
             kSecAttrAccessControl as String: accessControl]
 
-        guard
-            let key = SecKeyCreateRandomKey(attributes as CFDictionary, &error),
-            let publicKey = SecKeyCopyPublicKey(key),
-            let publicKeyData = SecKeyCopyExternalRepresentation(publicKey, &error) as Data?
-            else { throw error?.takeRetainedValue() ?? NSError() }
+        var keyError: Unmanaged<CFError>?
+        guard let key = SecKeyCreateRandomKey(attributes as CFDictionary, &keyError) else {
+            throw securityError(keyError, fallback: errSecInternalComponent)
+        }
+        guard let publicKey = SecKeyCopyPublicKey(key) else {
+            throw NSError(status: errSecInvalidKeyRef)
+        }
+
+        var representationError: Unmanaged<CFError>?
+        guard let publicKeyData = SecKeyCopyExternalRepresentation(publicKey, &representationError) as Data? else {
+            throw securityError(representationError, fallback: errSecDataNotAvailable)
+        }
 
         return publicKeyData
     }
@@ -104,7 +111,7 @@ extension LiveKeychain: Keychain {
             let secKey = result as! SecKey
             // swiftlint:enable force_cast
             guard let data = SecKeyCopyExternalRepresentation(secKey, &error) else {
-                throw error?.takeRetainedValue() ?? NSError()
+                throw securityError(error, fallback: errSecDataNotAvailable)
             }
 
             return data as Data
@@ -121,6 +128,14 @@ extension LiveKeychain: Keychain {
         if status != errSecSuccess {
             throw NSError(status: status)
         }
+    }
+
+    static func securityError(_ error: Unmanaged<CFError>?, fallback status: OSStatus) -> Error {
+        if let error {
+            return error.takeRetainedValue()
+        }
+
+        return NSError(status: status)
     }
 }
 

@@ -30,7 +30,8 @@ struct AuthenticationService {
 }
 
 extension AuthenticationService {
-    func authenticate(presentationAnchor: WebAuthPresentationAnchor? = nil) -> AnyPublisher<(AppAuthorization, AccessToken), Error> {
+    func authenticate(presentationAnchor: WebAuthPresentationAnchor? = nil)
+    -> AnyPublisher<(AppAuthorization, AccessToken), Error> {
         let authorization = appAuthorization(redirectURI: OAuth.authorizationCallbackURL).share()
 
         return authorization

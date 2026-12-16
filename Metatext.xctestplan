@@ -40,7 +40,6 @@
       }
     },
     {
-      "enabled" : false,
       "target" : {
         "containerPath" : "container:Keychain",
         "identifier" : "KeychainTests",

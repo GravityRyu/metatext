@@ -129,27 +129,11 @@ extension StatusBodyView {
         let contentFont = UIFont.preferredFont(forTextStyle: configuration.isContextParent ? .title3 : .callout)
         var height: CGFloat = 0
 
-        var contentHeight = status.displayStatus.content.attributed.string.height(
-            width: width,
-            font: contentFont)
-
-        if status.displayStatus.card != nil {
-            contentHeight += .compactSpacing
-            contentHeight += CardView.estimatedHeight(
-                width: width,
-                identityContext: identityContext,
-                status: status,
-                configuration: configuration)
-        }
-
-        if status.displayStatus.poll != nil {
-            contentHeight += .defaultSpacing
-            contentHeight += PollView.estimatedHeight(
-                width: width,
-                identityContext: identityContext,
-                status: status,
-                configuration: configuration)
-        }
+        let contentHeight = estimatedContentHeight(width: width,
+                                                   identityContext: identityContext,
+                                                   status: status,
+                                                   configuration: configuration,
+                                                   font: contentFont)
 
         if status.displayStatus.spoilerText.isEmpty {
             height += contentHeight
@@ -222,6 +206,36 @@ extension StatusBodyView {
 }
 
 private extension StatusBodyView {
+    static func estimatedContentHeight(width: CGFloat,
+                                       identityContext: IdentityContext,
+                                       status: Status,
+                                       configuration: CollectionItem.StatusConfiguration,
+                                       font: UIFont) -> CGFloat {
+        var contentHeight = status.displayStatus.content.attributed.string.height(
+            width: width,
+            font: font)
+
+        if status.displayStatus.card != nil {
+            contentHeight += .compactSpacing
+            contentHeight += CardView.estimatedHeight(
+                width: width,
+                identityContext: identityContext,
+                status: status,
+                configuration: configuration)
+        }
+
+        if status.displayStatus.poll != nil {
+            contentHeight += .defaultSpacing
+            contentHeight += PollView.estimatedHeight(
+                width: width,
+                identityContext: identityContext,
+                status: status,
+                configuration: configuration)
+        }
+
+        return contentHeight
+    }
+
     static var contentWarningTitle: String {
         NSLocalizedString("status.content-warning.accessibility", comment: "")
     }

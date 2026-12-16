@@ -14,7 +14,10 @@ let package = Package(
             targets: ["DB"])
     ],
     dependencies: [
-        .package(name: "GRDB", url: "https://github.com/feditext/GRDB.swift.git", .revision("3ceeed29f951c3b285c1599d91c92748c24a221c")),
+        .package(
+            name: "GRDB",
+            url: "https://github.com/feditext/GRDB.swift.git",
+            .revision("3ceeed29f951c3b285c1599d91c92748c24a221c")),
         .package(path: "../Mastodon"),
         .package(path: "../Keychain"),
         .package(path: "../Secrets")

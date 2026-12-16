@@ -49,33 +49,39 @@ private final class FailingStartWebAuthSession: WebAuthSession {
 }
 
 final class AuthenticatedWebViewServiceTests: XCTestCase {
+    private struct SettingsRoute {
+        let host: String
+        let page: AuthenticatedWebViewService.SettingsPage
+        let path: String
+    }
+
     func testSettingsRoutesUseIdentityOriginAndDetectGoToSocial() throws {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [SettingsNodeInfoURLProtocol.self]
         configuration.httpAdditionalHeaders = ["Authorization": "Bearer fixture"]
         let service = AuthenticatedWebViewService(environment: .mock(session: URLSession(configuration: configuration)))
 
-        let routes: [(String, AuthenticatedWebViewService.SettingsPage, String)] = [
-            ("gts.example", .profile, "/settings/user/profile"),
-            ("gts.example", .account, "/settings/user/account"),
-            ("mastodon.example", .profile, "/settings/profile"),
-            ("mastodon.example", .account, "/auth/edit"),
-            ("unavailable.example", .profile, "/settings/profile"),
-            ("unavailable.example", .account, "/auth/edit")
+        let routes: [SettingsRoute] = [
+            .init(host: "gts.example", page: .profile, path: "/settings/user/profile"),
+            .init(host: "gts.example", page: .account, path: "/settings/user/account"),
+            .init(host: "mastodon.example", page: .profile, path: "/settings/profile"),
+            .init(host: "mastodon.example", page: .account, path: "/auth/edit"),
+            .init(host: "unavailable.example", page: .profile, path: "/settings/profile"),
+            .init(host: "unavailable.example", page: .account, path: "/auth/edit")
         ]
 
-        for (host, page, path) in routes {
-            let origin = "https://\(host):8443"
+        for route in routes {
+            let origin = "https://\(route.host):8443"
             let instanceURL = try XCTUnwrap(URL(string: "\(origin)/ignored?mode=ignored#fragment"))
-            let recorder = service.settingsURLPublisher(instanceURL: instanceURL, page: page).record()
-            XCTAssertEqual(try wait(for: recorder.next(), timeout: 2).absoluteString, origin + path)
+            let recorder = service.settingsURLPublisher(instanceURL: instanceURL, page: route.page).record()
+            XCTAssertEqual(try wait(for: recorder.next(), timeout: 2).absoluteString, origin + route.path)
         }
     }
 }
 
 private final class SettingsNodeInfoURLProtocol: URLProtocol {
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override static func canInit(with request: URLRequest) -> Bool { true }
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
         guard let url = request.url else {

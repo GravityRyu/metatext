@@ -7,15 +7,15 @@ public final class StubbingURLProtocol: URLProtocol {
     private static var targetsForURLs = [URL: Target]()
     private static var stubsForURLs = [URL: HTTPStub]()
 
-    override public class func canInit(with task: URLSessionTask) -> Bool {
+    override public static func canInit(with task: URLSessionTask) -> Bool {
         true
     }
 
-    override public class func canInit(with request: URLRequest) -> Bool {
+    override public static func canInit(with request: URLRequest) -> Bool {
         true
     }
 
-    override public class func canonicalRequest(for request: URLRequest) -> URLRequest {
+    override public static func canonicalRequest(for request: URLRequest) -> URLRequest {
         request
     }
 

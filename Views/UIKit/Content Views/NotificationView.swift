@@ -72,7 +72,6 @@ extension NotificationView: UIContentView {
 }
 
 private extension NotificationView {
-    // swiftlint:disable function_body_length
     func initialSetup() {
         let eventStackView = UIStackView(arrangedSubviews: [iconImageView, typeLabel])
         eventStackView.alignment = .top
@@ -98,6 +97,34 @@ private extension NotificationView {
         containerStackView.axis = .vertical
         containerStackView.spacing = .defaultSpacing
 
+        configureContentViews()
+
+        let dividerHeight = bodyDivider.heightAnchor.constraint(equalToConstant: .hairline)
+        dividerHeight.priority = .justBelowMax
+
+        NSLayoutConstraint.activate([
+            containerStackView.leadingAnchor.constraint(equalTo: layoutMarginsGuide.leadingAnchor),
+            containerStackView.topAnchor.constraint(equalTo: layoutMarginsGuide.topAnchor),
+            containerStackView.trailingAnchor.constraint(equalTo: layoutMarginsGuide.trailingAnchor),
+            containerStackView.bottomAnchor.constraint(equalTo: layoutMarginsGuide.bottomAnchor),
+            avatarImageView.widthAnchor.constraint(equalToConstant: ContentCardStyle.avatarDimension),
+            avatarImageView.heightAnchor.constraint(equalTo: avatarImageView.widthAnchor),
+            dividerHeight,
+            avatarButton.leadingAnchor.constraint(equalTo: avatarImageView.leadingAnchor),
+            avatarButton.topAnchor.constraint(equalTo: avatarImageView.topAnchor),
+            avatarButton.bottomAnchor.constraint(equalTo: avatarImageView.bottomAnchor),
+            avatarButton.trailingAnchor.constraint(equalTo: avatarImageView.trailingAnchor)
+        ])
+
+        isAccessibilityElement = true
+        updateHeaderLayout()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in
+            view.updateHeaderLayout()
+            view.applyNotificationConfiguration()
+        }
+    }
+
+    func configureContentViews() {
         iconImageView.contentMode = .scaleAspectFit
         iconImageView.setContentHuggingPriority(.required, for: .horizontal)
         iconImageView.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -128,30 +155,6 @@ private extension NotificationView {
         accountLabel.textColor = .secondaryLabel
         accountLabel.numberOfLines = 0
         accountLabel.lineBreakMode = .byCharWrapping
-
-        let dividerHeight = bodyDivider.heightAnchor.constraint(equalToConstant: .hairline)
-        dividerHeight.priority = .justBelowMax
-
-        NSLayoutConstraint.activate([
-            containerStackView.leadingAnchor.constraint(equalTo: layoutMarginsGuide.leadingAnchor),
-            containerStackView.topAnchor.constraint(equalTo: layoutMarginsGuide.topAnchor),
-            containerStackView.trailingAnchor.constraint(equalTo: layoutMarginsGuide.trailingAnchor),
-            containerStackView.bottomAnchor.constraint(equalTo: layoutMarginsGuide.bottomAnchor),
-            avatarImageView.widthAnchor.constraint(equalToConstant: ContentCardStyle.avatarDimension),
-            avatarImageView.heightAnchor.constraint(equalTo: avatarImageView.widthAnchor),
-            dividerHeight,
-            avatarButton.leadingAnchor.constraint(equalTo: avatarImageView.leadingAnchor),
-            avatarButton.topAnchor.constraint(equalTo: avatarImageView.topAnchor),
-            avatarButton.bottomAnchor.constraint(equalTo: avatarImageView.bottomAnchor),
-            avatarButton.trailingAnchor.constraint(equalTo: avatarImageView.trailingAnchor)
-        ])
-
-        isAccessibilityElement = true
-        updateHeaderLayout()
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in
-            view.updateHeaderLayout()
-            view.applyNotificationConfiguration()
-        }
     }
 
     func updateHeaderLayout() {
@@ -164,63 +167,9 @@ private extension NotificationView {
     func applyNotificationConfiguration() {
         let viewModel = notificationConfiguration.viewModel
         let account = viewModel.accountViewModel
-        let includesNameInEvent: Bool
 
         avatarImageView.setAvatar(account.avatarRequest())
-        iconImageView.tintColor = .secondaryLabel
-
-        switch viewModel.type {
-        case .follow:
-            typeLabel.attributedText = "notifications.followed-you-%@".localizedBolding(
-                displayName: account.displayName,
-                emojis: account.emojis,
-                label: typeLabel,
-                identityContext: viewModel.identityContext)
-            includesNameInEvent = true
-        case .reblog:
-            typeLabel.attributedText = "notifications.reblogged-your-status-%@".localizedBolding(
-                displayName: account.displayName,
-                emojis: account.emojis,
-                label: typeLabel,
-                identityContext: viewModel.identityContext)
-            iconImageView.tintColor = .systemGreen
-            includesNameInEvent = true
-        case .favourite:
-            typeLabel.attributedText = "notifications.favourited-your-status-%@".localizedBolding(
-                displayName: account.displayName,
-                emojis: account.emojis,
-                label: typeLabel,
-                identityContext: viewModel.identityContext)
-            iconImageView.tintColor = .systemYellow
-            includesNameInEvent = true
-        case .poll:
-            typeLabel.text = NSLocalizedString(
-                account.isSelf
-                    ? "notifications.your-poll-ended"
-                    : "notifications.poll-ended",
-                comment: "")
-            includesNameInEvent = false
-        case .followRequest:
-            typeLabel.text = NSLocalizedString("preferences.notification-types.follow-request", comment: "")
-            includesNameInEvent = false
-        case .mention:
-            typeLabel.text = NSLocalizedString("preferences.notification-types.mention", comment: "")
-            includesNameInEvent = false
-        case .status:
-            typeLabel.attributedText = "notification.status-%@".localizedBolding(
-                displayName: account.displayName,
-                emojis: account.emojis,
-                label: typeLabel,
-                identityContext: viewModel.identityContext)
-            includesNameInEvent = true
-        case .unknown:
-            typeLabel.attributedText = "notifications.unknown-%@".localizedBolding(
-                displayName: account.displayName,
-                emojis: account.emojis,
-                label: typeLabel,
-                identityContext: viewModel.identityContext)
-            includesNameInEvent = true
-        }
+        let includesNameInEvent = configureEventLabel(viewModel: viewModel, account: account)
 
         if includesNameInEvent || account.displayName == account.accountName {
             accountLabel.text = account.accountName
@@ -238,6 +187,50 @@ private extension NotificationView {
         timeLabel.setInboxTimestamp(viewModel.time, accessibilityTime: viewModel.accessibilityTime)
         iconImageView.image = UIImage(systemName: viewModel.type.systemImageName)
 
+        updateAccessibility(time: viewModel.accessibilityTime)
+    }
+
+    func configureEventLabel(viewModel: NotificationViewModel, account: AccountViewModel) -> Bool {
+        iconImageView.tintColor = .secondaryLabel
+
+        let format: String
+        switch viewModel.type {
+        case .follow:
+            format = "notifications.followed-you-%@"
+        case .reblog:
+            format = "notifications.reblogged-your-status-%@"
+            iconImageView.tintColor = .systemGreen
+        case .favourite:
+            format = "notifications.favourited-your-status-%@"
+            iconImageView.tintColor = .systemYellow
+        case .poll:
+            typeLabel.text = NSLocalizedString(
+                account.isSelf
+                    ? "notifications.your-poll-ended"
+                    : "notifications.poll-ended",
+                comment: "")
+            return false
+        case .followRequest:
+            typeLabel.text = NSLocalizedString("preferences.notification-types.follow-request", comment: "")
+            return false
+        case .mention:
+            typeLabel.text = NSLocalizedString("preferences.notification-types.mention", comment: "")
+            return false
+        case .status:
+            format = "notification.status-%@"
+        case .unknown:
+            format = "notifications.unknown-%@"
+        }
+
+        typeLabel.attributedText = format.localizedBolding(
+            displayName: account.displayName,
+            emojis: account.emojis,
+            label: typeLabel,
+            identityContext: viewModel.identityContext)
+        return true
+    }
+
+    func updateAccessibility(time: String?) {
         let accessibilityAttributedLabel = typeLabel.attributedText
             .map(NSMutableAttributedString.init(attributedString:))
             ?? NSMutableAttributedString(string: typeLabel.text ?? "")
@@ -254,8 +247,8 @@ private extension NotificationView {
             accessibilityAttributedLabel.appendWithSeparator(statusBodyAccessibilityAttributedLabel)
         }
 
-        if let accessibilityTime = viewModel.accessibilityTime {
-            accessibilityAttributedLabel.appendWithSeparator(accessibilityTime)
+        if let time {
+            accessibilityAttributedLabel.appendWithSeparator(time)
         }
 
         self.accessibilityAttributedLabel = accessibilityAttributedLabel
@@ -269,5 +262,4 @@ private extension NotificationView {
             }
         ]
     }
-    // swiftlint:enable function_body_length
 }
