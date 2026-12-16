@@ -21,13 +21,6 @@ final class StatusTableViewCell: UITableViewCell {
     }
 
     var showsStatusCard = false
-    var cardActionsLayout = StatusView.CardActionsLayout() {
-        didSet {
-            if oldValue != cardActionsLayout {
-                (contentView as? StatusView)?.updateCardActionsLayout(cardActionsLayout)
-            }
-        }
-    }
     var viewModel: StatusViewModel? {
         didSet { setNeedsUpdateConfiguration() }
     }
@@ -38,7 +31,6 @@ final class StatusTableViewCell: UITableViewCell {
 
         let configuration = StatusContentConfiguration(viewModel: viewModel, showsCard: showsStatusCard)
         contentConfiguration = configuration.updated(for: state)
-        (contentView as? StatusView)?.updateCardActionsLayout(cardActionsLayout)
         accessibilityElements = [contentView]
 
         if configuration.showsCard {

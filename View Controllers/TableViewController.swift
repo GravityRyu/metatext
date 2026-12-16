@@ -40,14 +40,11 @@ class TableViewController: UITableViewController {
     private var needsInitialScrollPosition = true
     private var pendingInitialAnchor: (anchor: ScrollAnchor, adjustBottomInset: Bool)?
     private let showsStatusCards: Bool
-    private var cardActionsLayout = StatusView.CardActionsLayout()
     private var threadBottomInset: CGFloat = 0
     private weak var parentNavigationController: UINavigationController?
 
     private lazy var dataSource: TableViewDataSource = {
-        .init(tableView: tableView, viewModel: viewModel, showsStatusCards: showsStatusCards) { [weak self] in
-            self?.cardActionsLayout ?? .init()
-        }
+        .init(tableView: tableView, viewModel: viewModel, showsStatusCards: showsStatusCards)
     }()
 
     init(viewModel: CollectionViewModel,
@@ -434,24 +431,10 @@ extension TableViewController: ComposeClearanceAdjusting {
         guard isViewLoaded else { return }
 
         let composeInset: CGFloat
-        var actionClearance: CGFloat = 0
         if let navigation = tabBarController as? MainNavigationViewController, !(viewModel is SearchViewModel) {
             composeInset = navigation.composeClearance(for: tableView)
-            if showsStatusCards && composeInset > 0 {
-                actionClearance = navigation.composeActionTrailingClearance(for: tableView)
-            }
         } else {
             composeInset = 0
-        }
-
-        if showsStatusCards {
-            let layout = StatusView.CardActionsLayout(width: tableView.bounds.width, trailingClearance: actionClearance)
-            if cardActionsLayout != layout {
-                cardActionsLayout = layout
-                for case let cell as StatusTableViewCell in tableView.visibleCells {
-                    cell.cardActionsLayout = layout
-                }
-            }
         }
 
         let bottomInset = max(threadBottomInset, composeInset)

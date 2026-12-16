@@ -107,17 +107,6 @@ final class MainNavigationViewController: UITabBarController {
 
         return max(0, ceil(gap))
     }
-
-    func composeActionTrailingClearance(for scrollView: UIScrollView) -> CGFloat {
-        let viewport = scrollView.convert(scrollView.bounds, to: view)
-        let buttonFrame = composeButton.convert(composeButton.bounds, to: view)
-        guard viewport.intersects(buttonFrame) else { return 0 }
-
-        let overlap = scrollView.effectiveUserInterfaceLayoutDirection == .rightToLeft
-            ? buttonFrame.maxX - viewport.minX
-            : viewport.maxX - buttonFrame.minX
-        return ceil(overlap + .compactSpacing / 2)
-    }
 }
 
 extension MainNavigationViewController: UITabBarControllerDelegate {

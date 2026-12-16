@@ -8,11 +8,6 @@ import UIKit
 import ViewModels
 
 final class StatusView: UIView {
-    struct CardActionsLayout: Equatable {
-        var width: CGFloat = 0
-        var trailingClearance: CGFloat = 0
-    }
-
     private final class OverlayButton: UIButton {
         // The underlying labels size this overlay through its edge constraints.
         override var intrinsicContentSize: CGSize {
@@ -88,7 +83,6 @@ final class StatusView: UIView {
     private let avatarWidthConstraint: NSLayoutConstraint
     private let avatarHeightConstraint: NSLayoutConstraint
     private var cancellables = Set<AnyCancellable>()
-    private var cardActionsLayout = CardActionsLayout()
 
     init(configuration: StatusContentConfiguration) {
         self.statusConfiguration = configuration
@@ -117,16 +111,6 @@ final class StatusView: UIView {
         } else {
             return super.accessibilityActivate()
         }
-    }
-
-    override func layoutMarginsDidChange() {
-        super.layoutMarginsDidChange()
-        applyCardActionsLayout()
-    }
-
-    func updateCardActionsLayout(_ layout: CardActionsLayout) {
-        cardActionsLayout = layout
-        applyCardActionsLayout()
     }
 }
 
@@ -463,7 +447,6 @@ private extension StatusView {
         }
 
         buttonsStackView.distribution = .fillEqually
-        buttonsStackView.insetsLayoutMarginsFromSafeArea = false
         mainStackView.addArrangedSubview(buttonsStackView)
         let minimumActionHeight = buttonsStackView.heightAnchor.constraint(
             greaterThanOrEqualToConstant: .minimumButtonDimension)
@@ -759,24 +742,6 @@ private extension StatusView {
             sideStackView.insertArrangedSubview(avatarContainerView, at: 1)
         }
         sideStackView.isHidden = avatarInHeader
-        applyCardActionsLayout()
-    }
-
-    func applyCardActionsLayout() {
-        let margins = directionalLayoutMargins
-        let currentWidth = cardActionsLayout.width - margins.leading - margins.trailing
-        let minimumActionWidth = CGFloat(actionButtons.count) * .minimumButtonDimension
-        let requestedInset = max(0, cardActionsLayout.trailingClearance - margins.trailing)
-        let extraInset = statusConfiguration.showsCard
-            ? min(requestedInset, max(0, currentWidth - minimumActionWidth))
-            : 0
-
-        if buttonsStackView.isLayoutMarginsRelativeArrangement != (extraInset > 0) {
-            buttonsStackView.isLayoutMarginsRelativeArrangement = extraInset > 0
-        }
-        if buttonsStackView.directionalLayoutMargins.trailing != extraInset {
-            buttonsStackView.directionalLayoutMargins = .init(top: 0, leading: 0, bottom: 0, trailing: extraInset)
-        }
     }
 
     func updateTextAndActionLayout() {
@@ -831,9 +796,7 @@ private extension StatusView {
             button.configuration?.imagePlacement = isAccessibilitySize ? .top : .leading
         }
 
-        let symbolFont = UIFont.preferredFont(forTextStyle: isContextParent ? .title3 : .subheadline,
-                                              compatibleWith: traitCollection)
-        setButtonImages(font: symbolFont)
+        setButtonImages()
     }
 
     func menu(viewModel: StatusViewModel) -> UIMenu {
@@ -1019,31 +982,40 @@ private extension StatusView {
         return accessibilityAttributedLabel
     }
 
-    func setButtonImages(font: UIFont) {
-        let visibility = statusConfiguration.viewModel.visibility
+    func setButtonImages() {
+        let viewModel = statusConfiguration.viewModel
+        let isContextParent = viewModel.configuration.isContextParent
         let reblogSystemImageName: String
 
-        if statusConfiguration.viewModel.configuration.isContextParent {
+        if isContextParent {
             reblogSystemImageName = "arrow.2.squarepath"
         } else {
-            switch visibility {
+            switch viewModel.visibility {
             case .public, .unlisted:
                 reblogSystemImageName = "arrow.2.squarepath"
             default:
-                reblogSystemImageName = visibility.systemImageName
+                reblogSystemImageName = viewModel.visibility.systemImageName
             }
         }
 
-        let symbolConfiguration = UIImage.SymbolConfiguration(pointSize: font.pointSize)
+        let symbolConfiguration: UIImage.SymbolConfiguration
+        let reblogConfiguration: UIImage.SymbolConfiguration
+        if statusConfiguration.showsCard {
+            let size = UIFontMetrics(forTextStyle: .subheadline).scaledValue(for: 18, compatibleWith: traitCollection)
+            symbolConfiguration = .init(pointSize: size, weight: .medium)
+            reblogConfiguration = .init(pointSize: size, weight: viewModel.reblogged ? .bold : .medium)
+        } else {
+            let font = UIFont.preferredFont(forTextStyle: isContextParent ? .title3 : .subheadline,
+                                           compatibleWith: traitCollection)
+            symbolConfiguration = .init(pointSize: font.pointSize)
+            reblogConfiguration = .init(pointSize: font.pointSize, weight: viewModel.reblogged ? .bold : .regular)
+        }
 
         replyButton.configuration?.image = UIImage(systemName: "bubble.right", withConfiguration: symbolConfiguration)
-        reblogButton.configuration?.image = UIImage(
-            systemName: reblogSystemImageName,
-            withConfiguration: UIImage.SymbolConfiguration(
-                pointSize: font.pointSize,
-                weight: statusConfiguration.viewModel.reblogged ? .bold : .regular))
+        reblogButton.configuration?.image = UIImage(systemName: reblogSystemImageName,
+                                                    withConfiguration: reblogConfiguration)
         favoriteButton.configuration?.image = UIImage(
-            systemName: statusConfiguration.viewModel.favorited ? "star.fill" : "star",
+            systemName: viewModel.favorited ? "star.fill" : "star",
             withConfiguration: symbolConfiguration)
         shareButton.configuration?.image = UIImage(
             systemName: "square.and.arrow.up",
