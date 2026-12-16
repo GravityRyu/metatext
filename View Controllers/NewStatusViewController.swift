@@ -13,6 +13,9 @@ final class NewStatusViewController: UIViewController {
     private let rootViewModel: RootViewModel?
     private let scrollView = UIScrollView()
     private let stackView = UIStackView()
+    private weak var activeInput: UIView?
+    private var inputRevealPending = false
+    private var lastViewportSize = CGSize.zero
     private let activityIndicatorView = UIActivityIndicatorView(style: .large)
     private let postButton = UIBarButtonItem(title: nil, style: .prominent, target: nil, action: nil)
     private let mediaSelections = PassthroughSubject<[PHPickerResult], Never>()
@@ -25,11 +28,6 @@ final class NewStatusViewController: UIViewController {
         self.rootViewModel = rootViewModel
 
         super.init(nibName: nil, bundle: nil)
-
-        NotificationCenter.default.publisher(for: UIResponder.keyboardDidChangeFrameNotification)
-            .merge(with: NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification))
-            .sink { [weak self] in self?.adjustContentInset(notification: $0) }
-            .store(in: &cancellables)
     }
 
     @available(*, unavailable)
@@ -57,7 +55,7 @@ final class NewStatusViewController: UIViewController {
             scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scrollView.topAnchor.constraint(equalTo: view.topAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
             stackView.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor),
             stackView.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor),
             stackView.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor),
@@ -94,7 +92,19 @@ final class NewStatusViewController: UIViewController {
         }
         #endif
 
+        observeEditing()
         setupViewModelBindings()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+
+        let viewportSize = scrollView.bounds.inset(by: scrollView.adjustedContentInset).size
+
+        if viewportSize != lastViewportSize {
+            lastViewportSize = viewportSize
+            scheduleInputReveal()
+        }
     }
 }
 
@@ -200,12 +210,6 @@ private extension NewStatusViewController {
 
             stackView.insertArrangedSubview(compositionView, at: adjustedIndex)
             compositionView.textView.becomeFirstResponder()
-
-            DispatchQueue.main.async {
-                self.scrollView.scrollRectToVisible(
-                    self.scrollView.convert(compositionView.frame, from: self.stackView),
-                    animated: true)
-            }
         }
 
         for removal in diff.removals {
@@ -213,14 +217,15 @@ private extension NewStatusViewController {
                   let index = stackView.arrangedSubviews.firstIndex(where: { ($0 as? CompositionView)?.id == id })
             else { continue }
 
-            if let draft = stackView.arrangedSubviews[index] as? CompositionView,
-               draft.textView.isFirstResponder || draft.spoilerTextField.isFirstResponder {
+            let draft = stackView.arrangedSubviews[index]
+
+            if let activeInput, activeInput.isFirstResponder, activeInput.isDescendant(of: draft) {
                 let previousDraft = stackView.arrangedSubviews.prefix(index).last { $0 is CompositionView }
                 let nextDraft = stackView.arrangedSubviews.dropFirst(index + 1).first { $0 is CompositionView }
                 ((previousDraft ?? nextDraft) as? CompositionView)?.textView.becomeFirstResponder()
             }
 
-            stackView.arrangedSubviews[index].removeFromSuperview()
+            draft.removeFromSuperview()
         }
 
         for compositionView in stackView.arrangedSubviews.compactMap({ $0 as? CompositionView }) {
@@ -464,21 +469,88 @@ private extension NewStatusViewController {
         }
     }
 
-    func adjustContentInset(notification: Notification) {
-        guard let keyboardFrameEnd = notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+    func observeEditing() {
+        let center = NotificationCenter.default
+
+        center.publisher(for: UITextView.textDidBeginEditingNotification)
+            .merge(with: center.publisher(for: UITextView.textDidChangeNotification),
+                   center.publisher(for: UITextField.textDidBeginEditingNotification),
+                   center.publisher(for: UITextField.textDidChangeNotification))
+            .sink { [weak self] notification in
+                guard let self = self,
+                      let input = notification.object as? UIView,
+                      input.isDescendant(of: self.stackView) else { return }
+
+                self.activeInput = input
+                self.scheduleInputReveal()
+            }
+            .store(in: &cancellables)
+
+        scrollView.publisher(for: \.contentSize)
+            .removeDuplicates()
+            .sink { [weak self] _ in self?.scheduleInputReveal() }
+            .store(in: &cancellables)
+    }
+
+    func scheduleInputReveal() {
+        guard activeInput != nil, !inputRevealPending else { return }
+
+        // Text changes can arrive before the growing editor has updated the scroll view's content size.
+        inputRevealPending = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+
+            self.view.layoutIfNeeded()
+            self.scrollView.layoutIfNeeded()
+            self.stackView.layoutIfNeeded()
+            self.activeInput?.layoutIfNeeded()
+            self.inputRevealPending = false
+            self.revealInputIfNeeded()
+        }
+    }
+
+    func revealInputIfNeeded() {
+        guard !scrollView.isDragging, !scrollView.isDecelerating,
+              let input = activeInput, input.isFirstResponder,
+              let draft = stackView.arrangedSubviews.first(where: { input.isDescendant(of: $0) }) as? CompositionView
         else { return }
 
-        let convertedFrame = self.view.convert(keyboardFrameEnd, from: view.window)
-        let contentInsetBottom: CGFloat
+        let insets = scrollView.adjustedContentInset
+        let viewport = scrollView.bounds.inset(by: insets)
+        let target = editingTarget(for: input, in: draft, viewportHeight: viewport.height)
 
-        if notification.name == UIResponder.keyboardWillHideNotification {
-            contentInsetBottom = 0
-        } else {
-            contentInsetBottom = convertedFrame.height - view.safeAreaInsets.bottom
+        guard viewport.height > 0, !target.isNull else { return }
+
+        let delta = max(0, target.maxY - viewport.maxY) + min(0, target.minY - viewport.minY)
+
+        guard abs(delta) > .hairline else { return }
+
+        let maxY = scrollView.contentSize.height - scrollView.bounds.height + insets.bottom
+        let offset = max(-insets.top, min(maxY, scrollView.contentOffset.y + delta))
+        scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: offset), animated: false)
+    }
+
+    func editingTarget(for input: UIView, in draft: CompositionView, viewportHeight: CGFloat) -> CGRect {
+        let draftRect = scrollView.convert(draft.bounds, from: draft)
+        let textView = draft.textView
+
+        guard draftRect.height > viewportHeight else { return draftRect }
+        guard input === textView, let selection = textView.selectedTextRange else {
+            return scrollView.convert(input.bounds, from: input).insetBy(dx: 0, dy: -.defaultSpacing)
         }
 
-        self.scrollView.contentInset.bottom = contentInsetBottom
-        self.scrollView.verticalScrollIndicatorInsets.bottom = contentInsetBottom
+        let caret = textView.caretRect(for: selection.end)
+        var target = scrollView.convert(caret, from: textView).insetBy(dx: 0, dy: -.defaultSpacing)
+        let tailHeight = draftRect.maxY - target.minY
+
+        // At the end of a plain draft keep the remaining character count visible with the caret.
+        if selection.isEmpty, textView.compare(selection.end, to: textView.endOfDocument) == .orderedSame,
+           draft.pollView.isHidden, draft.attachmentsView.isHidden, draft.attachmentUploadsStackView.isHidden,
+           tailHeight <= viewportHeight {
+            target.size.height = max(target.height, tailHeight)
+        }
+
+        return target
     }
 
     func postActionTitle(statusWord: AppPreferences.StatusWord, visibility: Status.Visibility) -> String {

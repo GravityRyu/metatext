@@ -1,6 +1,5 @@
 // Copyright © 2020 Metabolist. All rights reserved.
 
-import AVFoundation
 import Combine
 import Mastodon
 import UIKit
@@ -35,7 +34,7 @@ final class CompositionInputAccessoryView: UIInputView {
         autocompleteSelections = autocompleteSelectionsSubject.eraseToAnyPublisher()
 
         super.init(
-            frame: .init(origin: .zero, size: .init(width: 0, height: .minimumButtonDimension)),
+            frame: .init(origin: .zero, size: .init(width: 0, height: .minimumButtonDimension + .defaultSpacing)),
             inputViewStyle: .default)
 
         initialSetup()
@@ -48,10 +47,11 @@ final class CompositionInputAccessoryView: UIInputView {
 
     override var intrinsicContentSize: CGSize {
         let toolbarHeight = toolbar.sizeThatFits(bounds.size).height
+        let height = max(toolbarHeight, .minimumButtonDimension) + .defaultSpacing
 
         return CGSize(
             width: UIView.noIntrinsicMetric,
-            height: max(toolbarHeight, .minimumButtonDimension) + autocompleteCollectionViewHeightConstraint.constant)
+            height: height + autocompleteCollectionViewHeightConstraint.constant)
     }
 
     override func systemLayoutSizeFitting(_ targetSize: CGSize) -> CGSize {
@@ -64,7 +64,6 @@ final class CompositionInputAccessoryView: UIInputView {
 private extension CompositionInputAccessoryView {
     static let autocompleteCollectionViewMaxHeight: CGFloat = 150
 
-    // swiftlint:disable:next function_body_length
     func initialSetup() {
         allowsSelfSizing = true
         autoresizingMask = .flexibleWidth
@@ -84,19 +83,57 @@ private extension CompositionInputAccessoryView {
 
         addSubview(toolbar)
         toolbar.translatesAutoresizingMaskIntoConstraints = false
-        toolbar.setContentCompressionResistancePriority(.required, for: .vertical)
+        toolbar.setContentCompressionResistancePriority(.justBelowMax, for: .vertical)
+        configureToolbar()
 
         NSLayoutConstraint.activate([
             autocompleteCollectionView.leadingAnchor.constraint(equalTo: leadingAnchor),
             autocompleteCollectionView.topAnchor.constraint(equalTo: topAnchor),
             autocompleteCollectionView.trailingAnchor.constraint(equalTo: trailingAnchor),
             autocompleteCollectionView.bottomAnchor.constraint(equalTo: toolbar.topAnchor),
-            toolbar.leadingAnchor.constraint(equalTo: leadingAnchor),
-            toolbar.trailingAnchor.constraint(equalTo: trailingAnchor),
-            toolbar.bottomAnchor.constraint(equalTo: bottomAnchor),
+            toolbar.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor),
+            toolbar.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor),
+            toolbar.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -.defaultSpacing),
             autocompleteCollectionViewHeightConstraint
         ])
 
+        autocompleteCollectionView.publisher(for: \.contentSize)
+            .map(\.height)
+            .removeDuplicates()
+            .throttle(for: .seconds(TimeInterval.shortAnimationDuration), scheduler: DispatchQueue.main, latest: true)
+            .sink { [weak self] height in
+                UIView.animate(withDuration: .zeroIfReduceMotion(.shortAnimationDuration)) {
+                    self?.setAutocompleteCollectionViewHeight(height)
+                }
+            }
+            .store(in: &cancellables)
+    }
+
+    func configureToolbar() {
+        let editingItems = [attachmentButton(), pollButton(), contentWarningButton(), emojiButton()]
+        let threadButton = addButton()
+
+        for item in editingItems + [threadButton] {
+            item.width = .minimumButtonDimension
+            item.isPaddingRemoved = true
+        }
+
+        toolbar.items = editingItems + [.flexibleSpace(), threadButton]
+        updateToolbarSymbols()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in
+            view.updateToolbarSymbols()
+        }
+    }
+
+    func updateToolbarSymbols() {
+        let configuration = UIImage.SymbolConfiguration.inlineAction(compatibleWith: traitCollection)
+
+        for item in toolbar.items ?? [] where item.image != nil {
+            item.image = item.image?.applyingSymbolConfiguration(configuration)
+        }
+    }
+
+    func attachmentButton() -> UIBarButtonItem {
         var attachmentActions = [
             UIAction(
                 title: NSLocalizedString("compose.browse", comment: ""),
@@ -125,39 +162,54 @@ private extension CompositionInputAccessoryView {
         at: 1)
         #endif
 
-        let attachmentButton = UIBarButtonItem(
+        let button = UIBarButtonItem(
             image: UIImage(systemName: "paperclip"),
             menu: UIMenu(children: attachmentActions))
 
-        attachmentButton.accessibilityLabel =
-            NSLocalizedString("compose.attachments-button.accessibility-label", comment: "")
+        button.accessibilityLabel = NSLocalizedString("compose.attachments-button.accessibility-label", comment: "")
+        viewModel.$canAddAttachment
+            .sink { button.isEnabled = $0 }
+            .store(in: &cancellables)
 
-        let pollButton = UIBarButtonItem(
+        return button
+    }
+
+    func pollButton() -> UIBarButtonItem {
+        let button = UIBarButtonItem(
             image: UIImage(systemName: "chart.bar.xaxis"),
             primaryAction: UIAction { [weak self] _ in self?.viewModel.displayPoll.toggle() })
 
-        pollButton.accessibilityLabel = NSLocalizedString("compose.poll-button.accessibility-label", comment: "")
+        button.accessibilityLabel = NSLocalizedString("compose.poll-button.accessibility-label", comment: "")
+        viewModel.$attachmentViewModels
+            .combineLatest(viewModel.$attachmentUploadViewModels)
+            .sink { button.isEnabled = $0.isEmpty && $1.isEmpty }
+            .store(in: &cancellables)
+        viewModel.$displayPoll
+            .sink { button.isSelected = $0 }
+            .store(in: &cancellables)
 
-        let visibilityButton = UIBarButtonItem(
-            image: UIImage(systemName: parentViewModel.visibility.systemImageName),
-            menu: visibilityMenu(selectedVisibility: parentViewModel.visibility))
+        return button
+    }
 
-        let contentWarningButton = UIBarButtonItem(
-            title: NSLocalizedString("status.content-warning-abbreviation", comment: ""),
+    func contentWarningButton() -> UIBarButtonItem {
+        let button = UIBarButtonItem(
+            image: UIImage(systemName: "eye.slash"),
             primaryAction: UIAction { [weak self] _ in self?.viewModel.displayContentWarning.toggle() })
 
-        viewModel.$displayContentWarning.sink {
-            if $0 {
-                contentWarningButton.accessibilityHint =
-                    NSLocalizedString("compose.content-warning-button.remove", comment: "")
-            } else {
-                contentWarningButton.accessibilityHint =
-                    NSLocalizedString("compose.content-warning-button.add", comment: "")
-            }
+        button.accessibilityLabel = NSLocalizedString("status.content-warning.accessibility", comment: "")
+        viewModel.$displayContentWarning.sink { active in
+            button.isSelected = active
+            button.accessibilityHint = active
+                ? NSLocalizedString("compose.content-warning-button.remove", comment: "")
+                : NSLocalizedString("compose.content-warning-button.add", comment: "")
         }
         .store(in: &cancellables)
 
-        let emojiButton = UIBarButtonItem(
+        return button
+    }
+
+    func emojiButton() -> UIBarButtonItem {
+        let button = UIBarButtonItem(
             image: UIImage(systemName: "face.smiling"),
             primaryAction: UIAction { [weak self] _ in
                 guard let self = self else { return }
@@ -165,10 +217,14 @@ private extension CompositionInputAccessoryView {
                 self.parentViewModel.presentEmojiPicker(tag: self.tagForInputView)
             })
 
-        emojiButton.accessibilityLabel = NSLocalizedString("compose.emoji-button", comment: "")
+        button.accessibilityLabel = NSLocalizedString("compose.emoji-button", comment: "")
 
-        let addButton = UIBarButtonItem(
-            image: UIImage(systemName: "plus.circle.fill"),
+        return button
+    }
+
+    func addButton() -> UIBarButtonItem {
+        let button = UIBarButtonItem(
+            image: UIImage(systemName: "plus"),
             primaryAction: UIAction { [weak self] _ in
                 guard let self = self else { return }
 
@@ -177,73 +233,18 @@ private extension CompositionInputAccessoryView {
 
         switch parentViewModel.identityContext.appPreferences.statusWord {
         case .toot:
-            addButton.accessibilityLabel =
+            button.accessibilityLabel =
                 NSLocalizedString("compose.add-button-accessibility-label.toot", comment: "")
         case .post:
-            addButton.accessibilityLabel =
+            button.accessibilityLabel =
                 NSLocalizedString("compose.add-button-accessibility-label.post", comment: "")
         }
 
-        let charactersBarItem = UIBarButtonItem()
-
-        charactersBarItem.isEnabled = false
-        charactersBarItem.hidesSharedBackground = true
-        charactersBarItem.isPaddingRemoved = true
-
-        toolbar.items = [
-            attachmentButton,
-            pollButton,
-            visibilityButton,
-            contentWarningButton,
-            emojiButton,
-            UIBarButtonItem.flexibleSpace(),
-            charactersBarItem,
-            addButton]
-
-        viewModel.$canAddAttachment
-            .sink { attachmentButton.isEnabled = $0 }
-            .store(in: &cancellables)
-
-        viewModel.$attachmentViewModels
-            .combineLatest(viewModel.$attachmentUploadViewModels)
-            .sink { pollButton.isEnabled = $0.isEmpty && $1.isEmpty }
-            .store(in: &cancellables)
-
-        viewModel.$remainingCharacters.sink {
-            charactersBarItem.title = String($0)
-            charactersBarItem.setTitleTextAttributes(
-                [.foregroundColor: $0 < 0 ? UIColor.systemRed : UIColor.label],
-                for: .disabled)
-            charactersBarItem.accessibilityLabel = String.localizedStringWithFormat(
-                NSLocalizedString("compose.characters-remaining-accessibility-label-%ld", comment: ""),
-                $0)
-        }
-        .store(in: &cancellables)
-
         viewModel.$isPostable
-            .sink { addButton.isEnabled = $0 }
+            .sink { button.isEnabled = $0 }
             .store(in: &cancellables)
 
-        self.autocompleteCollectionView.publisher(for: \.contentSize)
-            .map(\.height)
-            .removeDuplicates()
-            .throttle(for: .seconds(TimeInterval.shortAnimationDuration), scheduler: DispatchQueue.main, latest: true)
-            .sink { [weak self] height in
-                UIView.animate(withDuration: .zeroIfReduceMotion(.shortAnimationDuration)) {
-                    self?.setAutocompleteCollectionViewHeight(height)
-                }
-            }
-            .store(in: &cancellables)
-
-        parentViewModel.$visibility
-            .sink { [weak self] in
-                visibilityButton.image = UIImage(systemName: $0.systemImageName)
-                visibilityButton.menu = self?.visibilityMenu(selectedVisibility: $0)
-                visibilityButton.accessibilityLabel = String.localizedStringWithFormat(
-                    NSLocalizedString("compose.visibility-button.accessibility-label-%@", comment: ""),
-                    $0.title ?? "")
-            }
-            .store(in: &cancellables)
+        return button
     }
 }
 
@@ -282,7 +283,7 @@ extension CompositionInputAccessoryView: UICollectionViewDelegate {
               !emoji.skinToneVariations.isEmpty
         else { return nil }
 
-        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
             UIMenu(children: ([emoji] + emoji.skinToneVariations).map { skinToneVariation in
                 UIAction(title: skinToneVariation.emoji) { [weak self] _ in
                     self?.autocompleteSelectionsSubject.send(skinToneVariation.emoji)
@@ -327,18 +328,6 @@ private extension CompositionInputAccessoryView {
                 return section
             }
         }
-    }
-
-    func visibilityMenu(selectedVisibility: Status.Visibility) -> UIMenu {
-        UIMenu(children: Status.Visibility.allCasesExceptUnknown.reversed().map { visibility in
-            UIAction(
-                title: visibility.title ?? "",
-                image: UIImage(systemName: visibility.systemImageName),
-                discoverabilityTitle: visibility.description,
-                state: visibility == selectedVisibility ? .on : .off) { [weak self] _ in
-                self?.parentViewModel.visibility = visibility
-            }
-        })
     }
 
     func setAutocompleteCollectionViewHeight(_ height: CGFloat) {

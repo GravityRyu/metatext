@@ -11,7 +11,7 @@ extension CGFloat {
     static let hairline = 1 / UIScreen.main.scale
     static let minimumButtonDimension: Self = 44
     static let barButtonItemDimension: Self = 28
-    static let composeButtonDimension: Self = 58
+    static let composeButtonDimension: Self = 48
     static let composeButtonSpacing: Self = defaultSpacing * 2
     static let defaultShadowRadius: Self = 2
     static let systemMenuWidth: Self = 250

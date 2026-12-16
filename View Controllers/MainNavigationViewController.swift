@@ -7,7 +7,7 @@ import ViewModels
 final class MainNavigationViewController: UITabBarController {
     private let viewModel: NavigationViewModel
     private let rootViewModel: RootViewModel
-    private let composeButton = UIButton(configuration: .glass())
+    private let composeButton = UIButton(configuration: .prominentGlass())
     private var cancellables = Set<AnyCancellable>()
 
     init(viewModel: NavigationViewModel, rootViewModel: RootViewModel) {
@@ -199,9 +199,13 @@ private extension MainNavigationViewController {
         composeButton.accessibilityLabel = Self.composeAccessibilityLabel(
             for: viewModel.identityContext.appPreferences.statusWord)
         composeButton.configuration?.cornerStyle = .capsule
-        composeButton.configuration?.image = UIImage(systemName: "pencil")
+        composeButton.configuration?.contentInsets = .zero
+        composeButton.configuration?.background.backgroundColor = UIColor(red: 0.61, green: 0.85, blue: 1, alpha: 1)
+        composeButton.configuration?.image = UIImage(systemName: "paperplane")?.withTintColor(
+            UIColor(red: 0.04, green: 0.18, blue: 0.32, alpha: 1),
+            renderingMode: .alwaysOriginal)
         composeButton.configuration?.preferredSymbolConfigurationForImage =
-            UIImage.SymbolConfiguration(pointSize: .composeButtonDimension / 2)
+            UIImage.SymbolConfiguration(pointSize: 22, weight: .medium)
         composeButton.addAction(UIAction { [weak self] _ in
             guard let self = self else { return }
 
