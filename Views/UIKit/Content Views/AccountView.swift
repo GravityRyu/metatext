@@ -54,7 +54,9 @@ extension AccountView {
         let nameHeight = account.displayName.height(width: nameWidth, font: .preferredFont(forTextStyle: .headline))
             + account.acct.height(width: nameWidth, font: .preferredFont(forTextStyle: .subheadline))
             + .compactSpacing
-        var height = margins.top + margins.bottom + max(nameHeight, ContentCardStyle.avatarDimension)
+        let headerHeight = max(nameHeight, ContentCardStyle.avatarDimension)
+        let minimumHeaderHeight: CGFloat = configuration == .followRequest ? .minimumButtonDimension : 0
+        var height = margins.top + margins.bottom + max(headerHeight, minimumHeaderHeight)
 
         if configuration == .withNote && account.note.attributed.length > 0 {
             height += .defaultSpacing * 2 + .hairline + account.note.attributed.string.height(
@@ -120,22 +122,16 @@ private extension AccountView {
         accountActionsStackView.alignment = .center
 
         accountActionsStackView.addArrangedSubview(acceptFollowRequestButton)
-        acceptFollowRequestButton.setImage(
-            UIImage(systemName: "checkmark.circle",
-                    withConfiguration: UIImage.SymbolConfiguration(textStyle: .title3)),
-            for: .normal)
-        acceptFollowRequestButton.setContentHuggingPriority(.required, for: .horizontal)
+        acceptFollowRequestButton.setImage(UIImage(systemName: "checkmark.circle"), for: .normal)
+        acceptFollowRequestButton.setContentHuggingPriority(.defaultHigh, for: .horizontal)
         acceptFollowRequestButton.addAction(
             UIAction { [weak self] _ in self?.accountConfiguration.viewModel.acceptFollowRequest() },
             for: .touchUpInside)
 
         accountActionsStackView.addArrangedSubview(rejectFollowRequestButton)
-        rejectFollowRequestButton.setImage(
-            UIImage(systemName: "xmark.circle",
-                    withConfiguration: UIImage.SymbolConfiguration(textStyle: .title3)),
-            for: .normal)
+        rejectFollowRequestButton.setImage(UIImage(systemName: "xmark.circle"), for: .normal)
         rejectFollowRequestButton.tintColor = .systemRed
-        rejectFollowRequestButton.setContentHuggingPriority(.required, for: .horizontal)
+        rejectFollowRequestButton.setContentHuggingPriority(.defaultHigh, for: .horizontal)
         rejectFollowRequestButton.addAction(
             UIAction { [weak self] _ in self?.accountConfiguration.viewModel.rejectFollowRequest() },
             for: .touchUpInside)
@@ -204,9 +200,17 @@ private extension AccountView {
         ])
 
         isAccessibilityElement = true
+        updateRequestSymbols()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in
+            view.updateRequestSymbols()
             view.applyAccountConfiguration()
         }
+    }
+
+    func updateRequestSymbols() {
+        let configuration = UIImage.SymbolConfiguration.inlineAction(compatibleWith: traitCollection)
+        acceptFollowRequestButton.setPreferredSymbolConfiguration(configuration, forImageIn: .normal)
+        rejectFollowRequestButton.setPreferredSymbolConfiguration(configuration, forImageIn: .normal)
     }
 
     // swiftlint:disable:next function_body_length cyclomatic_complexity
@@ -340,5 +344,40 @@ private extension AccountView {
         } else {
             accessibilityCustomActions = []
         }
+    }
+}
+
+enum AccountModerationActions {
+    static func muteAndBlock(for account: AccountViewModel, relationship: Relationship?) -> [UIAction] {
+        guard let relationship else { return [] }
+
+        let toggleMute = relationship.muting ? account.confirmUnmute : account.confirmMute
+        let toggleBlock = relationship.blocking ? account.confirmUnblock : account.confirmBlock
+
+        return [
+            UIAction(
+                title: relationship.muting
+                    ? NSLocalizedString("account.unmute", comment: "") : NSLocalizedString("account.mute", comment: ""),
+                image: UIImage(systemName: relationship.muting ? "speaker" : "speaker.slash")) { _ in toggleMute() },
+            UIAction(
+                title: relationship.blocking
+                    ? NSLocalizedString("account.unblock", comment: "") : NSLocalizedString("account.block", comment: ""),
+                image: UIImage(systemName: "slash.circle"),
+                attributes: .destructive) { _ in toggleBlock() }
+        ]
+    }
+
+    static func domainBlock(for account: AccountViewModel, relationship: Relationship?) -> UIAction? {
+        guard let relationship, !account.isLocal, let domain = account.domain else { return nil }
+
+        let title = relationship.domainBlocking
+            ? NSLocalizedString("account.domain-unblock-%@", comment: "")
+            : NSLocalizedString("account.domain-block-%@", comment: "")
+        let toggle = relationship.domainBlocking ? account.confirmDomainUnblock : account.confirmDomainBlock
+
+        return UIAction(
+            title: String.localizedStringWithFormat(title, domain),
+            image: UIImage(systemName: "slash.circle"),
+            attributes: .destructive) { _ in toggle(domain) }
     }
 }

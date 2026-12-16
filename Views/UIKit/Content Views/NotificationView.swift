@@ -117,12 +117,6 @@ private extension NotificationView {
         typeLabel.numberOfLines = 0
         typeLabel.lineBreakMode = .byWordWrapping
 
-        timeLabel.font = .preferredFont(forTextStyle: .subheadline)
-        timeLabel.adjustsFontForContentSizeCategory = true
-        timeLabel.textColor = .secondaryLabel
-        timeLabel.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
-        timeLabel.setContentHuggingPriority(.required, for: .horizontal)
-
         bodyDivider.backgroundColor = .separator
         statusBodyView.isReadOnlyPreview = true
         statusBodyView.isUserInteractionEnabled = false
@@ -159,13 +153,10 @@ private extension NotificationView {
     }
 
     func updateHeaderLayout() {
-        let isAccessibilitySize = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-        metadataTimeStackView.axis = isAccessibilitySize ? .vertical : .horizontal
-        metadataTimeStackView.alignment = isAccessibilitySize ? .fill : .top
+        timeLabel.updateInboxTimestampLayout(in: metadataTimeStackView, compatibleWith: traitCollection)
+        iconImageView.preferredSymbolConfiguration = .inlineAction(compatibleWith: traitCollection)
         typeLabel.font = .preferredFont(forTextStyle: .headline, compatibleWith: traitCollection)
         accountLabel.font = .preferredFont(forTextStyle: .subheadline, compatibleWith: traitCollection)
-        timeLabel.numberOfLines = isAccessibilitySize ? 0 : 1
-        timeLabel.textAlignment = .natural
     }
 
     func applyNotificationConfiguration() {
@@ -242,13 +233,8 @@ private extension NotificationView {
         statusBodyView.isHidden = !statusBodyView.hasPreviewContent
         bodyDivider.isHidden = statusBodyView.isHidden
 
-        timeLabel.text = viewModel.time
-        timeLabel.isHidden = timeLabel.text == nil
-        timeLabel.accessibilityLabel = viewModel.accessibilityTime
-
-        iconImageView.image = UIImage(
-            systemName: viewModel.type.systemImageName,
-            withConfiguration: UIImage.SymbolConfiguration(textStyle: .subheadline))
+        timeLabel.setInboxTimestamp(viewModel.time, accessibilityTime: viewModel.accessibilityTime)
+        iconImageView.image = UIImage(systemName: viewModel.type.systemImageName)
 
         let accessibilityAttributedLabel = typeLabel.attributedText.map(NSMutableAttributedString.init(attributedString:))
             ?? NSMutableAttributedString(string: typeLabel.text ?? "")

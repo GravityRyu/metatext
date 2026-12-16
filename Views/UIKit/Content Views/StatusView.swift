@@ -154,8 +154,24 @@ extension StatusView: UIContentView {
 }
 
 private extension StatusView {
-    var actionButtons: [UIButton] {
-        [replyButton, reblogButton, favoriteButton, shareButton, menuButton]
+    var actionButtonSymbols: [(button: UIButton, imageName: String)] {
+        let viewModel = statusConfiguration.viewModel
+        let reblogImageName: String
+        switch viewModel.visibility {
+        case .public, .unlisted:
+            reblogImageName = "arrow.2.squarepath"
+        default:
+            reblogImageName = viewModel.configuration.isContextParent
+                ? "arrow.2.squarepath" : viewModel.visibility.systemImageName
+        }
+
+        return [
+            (replyButton, "bubble.right"),
+            (reblogButton, reblogImageName),
+            (favoriteButton, viewModel.favorited ? "star.fill" : "star"),
+            (shareButton, "square.and.arrow.up"),
+            (menuButton, "ellipsis")
+        ]
     }
 
     // swiftlint:disable function_body_length
@@ -394,7 +410,7 @@ private extension StatusView {
         actionConfiguration.contentInsets = .zero
         actionConfiguration.titleLineBreakMode = .byTruncatingTail
 
-        for button in actionButtons {
+        for (button, _) in actionButtonSymbols {
             button.configuration = actionConfiguration
             button.contentHorizontalAlignment = .center
             button.titleLabel?.numberOfLines = 1
@@ -694,21 +710,7 @@ private extension StatusView {
             displayNameLabel.attributedText = resizedName
         }
 
-        let countFont = UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: traitCollection)
-        let countAttributes = UIConfigurationTextAttributesTransformer { attributes in
-            var attributes = attributes
-            attributes.font = countFont
-            return attributes
-        }
-
-        for button in actionButtons {
-            button.configuration?.titleTextAttributesTransformer = countAttributes
-            button.configuration?.imagePlacement = isAccessibilitySize ? .top : .leading
-        }
-
-        let symbolFont = UIFont.preferredFont(forTextStyle: isContextParent ? .title3 : .subheadline,
-                                              compatibleWith: traitCollection)
-        setButtonImages(font: symbolFont)
+        updateActionButtonConfiguration(isAccessibilitySize: isAccessibilitySize)
     }
 
     func menu(viewModel: StatusViewModel) -> UIMenu {
@@ -763,37 +765,9 @@ private extension StatusView {
 
             sections.append(UIMenu(options: .displayInline, children: secondSectionItems))
         } else {
-            if let relationship = viewModel.accountViewModel.relationship {
-                if relationship.muting {
-                    secondSectionItems.append(UIAction(
-                        title: NSLocalizedString("account.unmute", comment: ""),
-                        image: UIImage(systemName: "speaker")) { _ in
-                        viewModel.accountViewModel.confirmUnmute()
-                    })
-                } else {
-                    secondSectionItems.append(UIAction(
-                        title: NSLocalizedString("account.mute", comment: ""),
-                        image: UIImage(systemName: "speaker.slash")) { _ in
-                        viewModel.accountViewModel.confirmMute()
-                    })
-                }
-
-                if relationship.blocking {
-                    secondSectionItems.append(UIAction(
-                        title: NSLocalizedString("account.unblock", comment: ""),
-                        image: UIImage(systemName: "slash.circle"),
-                        attributes: .destructive) { _ in
-                        viewModel.accountViewModel.confirmUnblock()
-                        })
-                } else {
-                    secondSectionItems.append(UIAction(
-                        title: NSLocalizedString("account.block", comment: ""),
-                        image: UIImage(systemName: "slash.circle"),
-                        attributes: .destructive) { _ in
-                        viewModel.accountViewModel.confirmBlock()
-                    })
-                }
-            }
+            let account = viewModel.accountViewModel
+            let relationship = account.relationship
+            secondSectionItems += AccountModerationActions.muteAndBlock(for: account, relationship: relationship)
 
             secondSectionItems.append(UIAction(
                 title: NSLocalizedString("report", comment: ""),
@@ -804,32 +778,8 @@ private extension StatusView {
 
             sections.append(UIMenu(options: .displayInline, children: secondSectionItems))
 
-            if !viewModel.accountViewModel.isLocal,
-               let domain = viewModel.accountViewModel.domain,
-               let relationship = viewModel.accountViewModel.relationship {
-                let domainBlockAction: UIAction
-
-                if relationship.domainBlocking {
-                    domainBlockAction = UIAction(
-                        title: String.localizedStringWithFormat(
-                            NSLocalizedString("account.domain-unblock-%@", comment: ""),
-                            domain),
-                        image: UIImage(systemName: "slash.circle"),
-                        attributes: .destructive) { _ in
-                        viewModel.accountViewModel.confirmDomainUnblock(domain: domain)
-                    }
-                } else {
-                    domainBlockAction = UIAction(
-                        title: String.localizedStringWithFormat(
-                            NSLocalizedString("account.domain-block-%@", comment: ""),
-                            domain),
-                        image: UIImage(systemName: "slash.circle"),
-                        attributes: .destructive) { _ in
-                        viewModel.accountViewModel.confirmDomainBlock(domain: domain)
-                    }
-                }
-
-                sections.append(UIMenu(options: .displayInline, children: [domainBlockAction]))
+            if let domainAction = AccountModerationActions.domainBlock(for: account, relationship: relationship) {
+                sections.append(UIMenu(options: .displayInline, children: [domainAction]))
             }
         }
 
@@ -894,36 +844,29 @@ private extension StatusView {
         return accessibilityAttributedLabel
     }
 
-    func setButtonImages(font: UIFont) {
-        let visibility = statusConfiguration.viewModel.visibility
-        let reblogSystemImageName: String
+    func updateActionButtonConfiguration(isAccessibilitySize: Bool) {
+        let viewModel = statusConfiguration.viewModel
+        let symbol = UIImage.SymbolConfiguration.inlineAction(compatibleWith: traitCollection)
+        let reblogSymbol = viewModel.reblogged ? UIImage.SymbolConfiguration.inlineAction(
+            compatibleWith: traitCollection, weight: .bold) : symbol
+        visibilityImageView.preferredSymbolConfiguration = symbol
 
-        if statusConfiguration.viewModel.configuration.isContextParent {
-            reblogSystemImageName = "arrow.2.squarepath"
-        } else {
-            switch visibility {
-            case .public, .unlisted:
-                reblogSystemImageName = "arrow.2.squarepath"
-            default:
-                reblogSystemImageName = visibility.systemImageName
-            }
+        let countFont = UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: traitCollection)
+        let countAttributes = UIConfigurationTextAttributesTransformer { attributes in
+            var attributes = attributes
+            attributes.font = countFont
+            return attributes
         }
 
-        let symbolConfiguration = UIImage.SymbolConfiguration(pointSize: font.pointSize)
+        for (button, imageName) in actionButtonSymbols {
+            guard var configuration = button.configuration else { continue }
 
-        replyButton.configuration?.image = UIImage(systemName: "bubble.right", withConfiguration: symbolConfiguration)
-        reblogButton.configuration?.image = UIImage(
-            systemName: reblogSystemImageName,
-            withConfiguration: UIImage.SymbolConfiguration(
-                pointSize: font.pointSize,
-                weight: statusConfiguration.viewModel.reblogged ? .bold : .regular))
-        favoriteButton.configuration?.image = UIImage(
-            systemName: statusConfiguration.viewModel.favorited ? "star.fill" : "star",
-            withConfiguration: symbolConfiguration)
-        shareButton.configuration?.image = UIImage(
-            systemName: "square.and.arrow.up",
-            withConfiguration: symbolConfiguration)
-        menuButton.configuration?.image = UIImage(systemName: "ellipsis", withConfiguration: symbolConfiguration)
+            configuration.image = UIImage(systemName: imageName)
+            configuration.preferredSymbolConfigurationForImage = button === reblogButton ? reblogSymbol : symbol
+            configuration.titleTextAttributesTransformer = countAttributes
+            configuration.imagePlacement = isAccessibilitySize ? .top : .leading
+            button.configuration = configuration
+        }
     }
 
     @objc func reblogButtonDoubleTap(sender: UIButton, event: UIEvent) {

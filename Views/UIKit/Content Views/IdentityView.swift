@@ -63,16 +63,16 @@ private extension IdentityView {
         secondaryLabel.numberOfLines = 0
         secondaryLabel.textColor = .secondaryLabel
 
-        let imageViewHeightConstraint = imageView.heightAnchor.constraint(equalToConstant: .avatarDimension)
-
-        imageViewHeightConstraint.priority = .justBelowMax
+        let imageViewWidth = imageView.widthAnchor.constraint(equalToConstant: .avatarDimension)
+        imageViewWidth.priority = .justBelowMax
 
         NSLayoutConstraint.activate([
-            imageView.widthAnchor.constraint(equalToConstant: .avatarDimension),
-            imageViewHeightConstraint,
+            imageViewWidth,
+            imageView.heightAnchor.constraint(equalTo: imageView.widthAnchor),
             imageView.leadingAnchor.constraint(equalTo: layoutMarginsGuide.leadingAnchor),
-            imageView.topAnchor.constraint(equalTo: layoutMarginsGuide.topAnchor),
-            imageView.bottomAnchor.constraint(equalTo: layoutMarginsGuide.bottomAnchor),
+            imageView.topAnchor.constraint(greaterThanOrEqualTo: layoutMarginsGuide.topAnchor),
+            imageView.bottomAnchor.constraint(lessThanOrEqualTo: layoutMarginsGuide.bottomAnchor),
+            imageView.centerYAnchor.constraint(equalTo: stackView.centerYAnchor),
             stackView.leadingAnchor.constraint(equalTo: imageView.trailingAnchor, constant: .defaultSpacing),
             stackView.topAnchor.constraint(equalTo: layoutMarginsGuide.topAnchor),
             stackView.trailingAnchor.constraint(equalTo: layoutMarginsGuide.trailingAnchor),
@@ -96,7 +96,9 @@ private extension IdentityView {
             }
 
             nameLabel.attributedText = mutableName
+            nameLabel.isHidden = false
         } else {
+            nameLabel.attributedText = nil
             nameLabel.isHidden = true
         }
 

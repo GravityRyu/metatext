@@ -101,12 +101,6 @@ private extension ConversationView {
         unreadIndicator.setContentHuggingPriority(.required, for: .horizontal)
         unreadIndicator.setContentCompressionResistancePriority(.required, for: .horizontal)
 
-        timeLabel.font = .preferredFont(forTextStyle: .subheadline)
-        timeLabel.adjustsFontForContentSizeCategory = true
-        timeLabel.textColor = .secondaryLabel
-        timeLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
-        timeLabel.setContentHuggingPriority(.required, for: .horizontal)
-
         bodyDivider.backgroundColor = .separator
         statusBodyView.isReadOnlyPreview = true
         statusBodyView.isUserInteractionEnabled = false
@@ -133,14 +127,8 @@ private extension ConversationView {
     }
 
     func updateHeaderLayout() {
-        let isAccessibilitySize = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-        namesTimeStackView.axis = isAccessibilitySize ? .vertical : .horizontal
-        namesTimeStackView.alignment = isAccessibilitySize ? .fill : .top
+        timeLabel.updateInboxTimestampLayout(in: namesTimeStackView, compatibleWith: traitCollection)
         displayNamesLabel.font = .preferredFont(forTextStyle: .headline, compatibleWith: traitCollection)
-        timeLabel.numberOfLines = isAccessibilitySize ? 0 : 1
-        timeLabel.textAlignment = .natural
-        timeLabel.setContentHuggingPriority(isAccessibilitySize ? .defaultLow : .required, for: .horizontal)
-        timeLabel.setContentCompressionResistancePriority(isAccessibilitySize ? .defaultHigh : .required, for: .horizontal)
     }
 
     func applyConversationConfiguration() {
@@ -156,9 +144,8 @@ private extension ConversationView {
 
         unreadIndicator.isHidden = !viewModel.isUnread
         displayNamesLabel.attributedText = mutableDisplayNames
-        timeLabel.text = viewModel.statusViewModel?.time
-        timeLabel.isHidden = timeLabel.text == nil
-        timeLabel.accessibilityLabel = viewModel.statusViewModel?.accessibilityTime
+        timeLabel.setInboxTimestamp(viewModel.statusViewModel?.time,
+                                    accessibilityTime: viewModel.statusViewModel?.accessibilityTime)
         statusBodyView.viewModel = viewModel.statusViewModel
         statusBodyView.isHidden = !statusBodyView.hasPreviewContent
         bodyDivider.isHidden = statusBodyView.isHidden
@@ -188,5 +175,26 @@ private extension ConversationView {
         }
 
         self.accessibilityAttributedLabel = accessibilityAttributedLabel
+    }
+}
+
+extension UILabel {
+    func updateInboxTimestampLayout(in stackView: UIStackView, compatibleWith traits: UITraitCollection) {
+        let stacksTimestamp = traits.preferredContentSizeCategory.isAccessibilityCategory
+        stackView.axis = stacksTimestamp ? .vertical : .horizontal
+        stackView.alignment = stacksTimestamp ? .fill : .top
+        font = .preferredFont(forTextStyle: .subheadline, compatibleWith: traits)
+        adjustsFontForContentSizeCategory = true
+        textAlignment = .natural
+        textColor = .secondaryLabel
+        numberOfLines = stacksTimestamp ? 0 : 1
+        setContentHuggingPriority(stacksTimestamp ? .defaultLow : .required, for: .horizontal)
+        setContentCompressionResistancePriority(stacksTimestamp ? .defaultHigh : .justBelowMax, for: .horizontal)
+    }
+
+    func setInboxTimestamp(_ time: String?, accessibilityTime: String?) {
+        text = time
+        isHidden = time == nil
+        accessibilityLabel = accessibilityTime
     }
 }

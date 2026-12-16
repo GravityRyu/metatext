@@ -40,6 +40,8 @@ final class AccountHeaderView: UIView {
     private let collectionMenuButton = UIButton(type: .system)
     private var actionsBesideAvatar = [NSLayoutConstraint]()
     private var actionsBelowAvatar = [NSLayoutConstraint]()
+    private lazy var followButtonWidth = followButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 0)
+    private lazy var unfollowButtonWidth = unfollowButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 0)
 
     var viewModel: ProfileViewModel {
         didSet {
@@ -310,8 +312,12 @@ private extension AccountHeaderView {
     func updateRelationshipLayout(contentWidth: CGFloat, accessibilityLayout: Bool) {
         let visibleButtons = relationshipButtonsStackView.arrangedSubviews.compactMap { $0 as? UIButton }
             .filter { !$0.isHidden }
-        let actionWidth = visibleButtons.reduce(CGFloat.zero) { width, button in
-            width + max(.minimumButtonDimension, button.intrinsicContentSize.width) + .compactSpacing
+        let titleButton = followButton.isHidden ? unfollowButton : followButton
+        let hasVisibleTitle = !relationshipButtonsStackView.isHidden && !titleButton.isHidden
+        let titleWidth = hasVisibleTitle ? relationshipTitleWidth(for: titleButton) : 0
+        let otherWidth = visibleButtons.reduce(CGFloat.zero) { width, button in
+            let buttonWidth = button === titleButton ? 0 : CGFloat.minimumButtonDimension
+            return width + buttonWidth + .compactSpacing
         }
         let actionHeight = visibleButtons.reduce(CGFloat.minimumButtonDimension) { height, button in
             max(height, button.intrinsicContentSize.height)
@@ -319,12 +325,32 @@ private extension AccountHeaderView {
         let availableWidth = contentWidth - Self.avatarBackgroundDimension - .defaultSpacing
         let availableHeight = Self.avatarBackgroundDimension / 2 - .compactSpacing * 2
         let stackBelowAvatar = !relationshipButtonsStackView.isHidden
-            && (accessibilityLayout || actionWidth + .compactSpacing > availableWidth || actionHeight > availableHeight)
+            && (accessibilityLayout || otherWidth + titleWidth + .compactSpacing > availableWidth
+                || actionHeight > availableHeight)
+
+        if hasVisibleTitle {
+            let width = titleButton === followButton ? followButtonWidth : unfollowButtonWidth
+            let rowWidth = stackBelowAvatar ? contentWidth : availableWidth
+            let minimumWidth = max(.minimumButtonDimension, min(titleWidth, rowWidth - otherWidth))
+            if width.constant != minimumWidth {
+                width.constant = minimumWidth
+            }
+        }
 
         if stackBelowAvatar != actionsBelowAvatar[0].isActive {
             NSLayoutConstraint.deactivate(stackBelowAvatar ? actionsBesideAvatar : actionsBelowAvatar)
             NSLayoutConstraint.activate(stackBelowAvatar ? actionsBelowAvatar : actionsBesideAvatar)
         }
+    }
+
+    func relationshipTitleWidth(for button: UIButton) -> CGFloat {
+        guard let configuration = button.configuration, let label = button.titleLabel else {
+            return .minimumButtonDimension
+        }
+        let titleWidth = label.sizeThatFits(UIView.layoutFittingExpandedSize).width
+        let imageWidth = button.imageView?.intrinsicContentSize.width ?? 0
+        let insets = configuration.contentInsets
+        return ceil(titleWidth + max(0, imageWidth) + configuration.imagePadding + insets.leading + insets.trailing)
     }
 
     func applyFollowCounts(accountViewModel: AccountViewModel) {
@@ -337,6 +363,7 @@ private extension AccountHeaderView {
     }
 
     func updateFonts() {
+        updateRelationshipSymbols()
         let nameFont = UIFont.preferredFont(forTextStyle: .headline, compatibleWith: traitCollection)
         displayNameLabel.font = nameFont
         if let name = displayNameLabel.attributedText?.mutableCopy() as? NSMutableAttributedString {
@@ -354,6 +381,17 @@ private extension AccountHeaderView {
         if let accountViewModel = viewModel.accountViewModel {
             applyFollowCounts(accountViewModel: accountViewModel)
         }
+    }
+
+    func updateRelationshipSymbols() {
+        let compactConfiguration = UIImage.SymbolConfiguration.inlineAction(
+            compatibleWith: traitCollection, scale: .small)
+        for button in [directMessageButton, followButton, unfollowButton] {
+            button.configuration?.preferredSymbolConfigurationForImage = compactConfiguration
+        }
+        let bellConfiguration = UIImage.SymbolConfiguration.inlineAction(compatibleWith: traitCollection)
+        notifyButton.configuration?.preferredSymbolConfigurationForImage = bellConfiguration
+        unnotifyButton.configuration?.preferredSymbolConfigurationForImage = bellConfiguration
     }
 
     func configureCollectionControls() {
@@ -478,34 +516,26 @@ private extension AccountHeaderView {
             minimumHeight.isActive = true
         }
 
-        directMessageButton.configuration?.image = UIImage(
-            systemName: "envelope",
-            withConfiguration: UIImage.SymbolConfiguration(scale: .small))
+        directMessageButton.configuration?.image = UIImage(systemName: "envelope")
         directMessageButton.accessibilityLabel = NSLocalizedString("account.direct-message", comment: "")
         directMessageButton.addAction(
             UIAction { [weak self] _ in self?.viewModel.sendDirectMessage() },
             for: .touchUpInside)
 
-        followButton.configuration?.image = UIImage(
-            systemName: "person.badge.plus",
-            withConfiguration: UIImage.SymbolConfiguration(scale: .small))
+        followButton.configuration?.image = UIImage(systemName: "person.badge.plus")
         followButton.isHidden = true
         followButton.addAction(
             UIAction { [weak self] _ in self?.viewModel.accountViewModel?.follow() },
             for: .touchUpInside)
 
-        unfollowButton.configuration?.image = UIImage(
-            systemName: "checkmark",
-            withConfiguration: UIImage.SymbolConfiguration(scale: .small))
+        unfollowButton.configuration?.image = UIImage(systemName: "checkmark")
         unfollowButton.configuration?.title = NSLocalizedString("account.following", comment: "")
         unfollowButton.isHidden = true
         unfollowButton.addAction(
             UIAction { [weak self] _ in self?.viewModel.accountViewModel?.confirmUnfollow() },
             for: .touchUpInside)
 
-        notifyButton.configuration?.image = UIImage(
-            systemName: "bell",
-            withConfiguration: UIImage.SymbolConfiguration(scale: .medium))
+        notifyButton.configuration?.image = UIImage(systemName: "bell")
         notifyButton.accessibilityLabel = NSLocalizedString("account.notify", comment: "")
         notifyButton.configuration?.baseForegroundColor = .secondaryLabel
         notifyButton.isHidden = true
@@ -513,14 +543,14 @@ private extension AccountHeaderView {
             UIAction { [weak self] _ in self?.viewModel.accountViewModel?.notify() },
             for: .touchUpInside)
 
-        unnotifyButton.configuration?.image = UIImage(
-            systemName: "bell.fill",
-            withConfiguration: UIImage.SymbolConfiguration(scale: .medium))
+        unnotifyButton.configuration?.image = UIImage(systemName: "bell.fill")
         unnotifyButton.accessibilityLabel = NSLocalizedString("account.unnotify", comment: "")
         unnotifyButton.isHidden = true
         unnotifyButton.addAction(
             UIAction { [weak self] _ in self?.viewModel.accountViewModel?.unnotify() },
             for: .touchUpInside)
+
+        updateRelationshipSymbols()
 
         addSubview(identityPanel)
         identityPanel.translatesAutoresizingMaskIntoConstraints = false
@@ -665,6 +695,13 @@ private extension AccountHeaderView {
         for button in [directMessageButton, notifyButton, unnotifyButton] {
             let width = button.widthAnchor.constraint(equalTo: button.heightAnchor)
             width.priority = .defaultHigh
+            let minimumWidth = button.widthAnchor.constraint(greaterThanOrEqualToConstant: .minimumButtonDimension)
+            minimumWidth.priority = .justBelowMax
+            NSLayoutConstraint.activate([width, minimumWidth])
+        }
+
+        for width in [followButtonWidth, unfollowButtonWidth] {
+            width.priority = .justBelowMax
             width.isActive = true
         }
 

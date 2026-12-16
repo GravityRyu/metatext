@@ -108,9 +108,7 @@ private extension AnnouncementView {
         reactionStackView.addArrangedSubview(reactionButton)
         reactionButton.tag = UUID().hashValue
         reactionButton.accessibilityLabel = NSLocalizedString("announcement.insert-emoji", comment: "")
-        reactionButton.setImage(
-            UIImage(systemName: "plus.circle", withConfiguration: UIImage.SymbolConfiguration(scale: .large)),
-            for: .normal)
+        reactionButton.setImage(UIImage(systemName: "plus.circle"), for: .normal)
         reactionButton.addAction(
             UIAction { [weak self] _ in
                 guard let self = self else { return }
@@ -132,9 +130,16 @@ private extension AnnouncementView {
             reactionButton.heightAnchor.constraint(equalToConstant: .minimumButtonDimension)
         ])
 
+        updateReactionSymbol()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in
+            view.updateReactionSymbol()
             view.applyAnnouncementConfiguration()
         }
+    }
+
+    func updateReactionSymbol() {
+        reactionButton.setPreferredSymbolConfiguration(
+            .inlineAction(compatibleWith: traitCollection), forImageIn: .normal)
     }
 
     func applyAnnouncementConfiguration() {

@@ -103,7 +103,6 @@ private final class ProfileTableView: UITableView {
 }
 
 private extension ProfileViewController {
-    // swiftlint:disable:next function_body_length
     func menu(accountViewModel: AccountViewModel, relationship: Relationship) -> UIMenu {
         var actions = [UIAction(
             title: NSLocalizedString("share", comment: ""),
@@ -133,35 +132,7 @@ private extension ProfileViewController {
             }
         }
 
-        if relationship.muting {
-            actions.append(UIAction(
-                title: NSLocalizedString("account.unmute", comment: ""),
-                image: UIImage(systemName: "speaker")) { _ in
-                accountViewModel.confirmUnmute()
-            })
-        } else {
-            actions.append(UIAction(
-                title: NSLocalizedString("account.mute", comment: ""),
-                image: UIImage(systemName: "speaker.slash")) { _ in
-                accountViewModel.confirmMute()
-            })
-        }
-
-        if relationship.blocking {
-            actions.append(UIAction(
-                title: NSLocalizedString("account.unblock", comment: ""),
-                image: UIImage(systemName: "slash.circle"),
-                attributes: .destructive) { _ in
-                accountViewModel.confirmUnblock()
-            })
-        } else {
-            actions.append(UIAction(
-                title: NSLocalizedString("account.block", comment: ""),
-                image: UIImage(systemName: "slash.circle"),
-                attributes: .destructive) { _ in
-                accountViewModel.confirmBlock()
-            })
-        }
+        actions += AccountModerationActions.muteAndBlock(for: accountViewModel, relationship: relationship)
 
         actions.append(UIAction(
             title: NSLocalizedString("report", comment: ""),
@@ -174,26 +145,8 @@ private extension ProfileViewController {
             self.report(reportViewModel: reportViewModel)
         })
 
-        if !accountViewModel.isLocal, let domain = accountViewModel.domain {
-            if relationship.domainBlocking {
-                actions.append(UIAction(
-                    title: String.localizedStringWithFormat(
-                        NSLocalizedString("account.domain-unblock-%@", comment: ""),
-                        domain),
-                    image: UIImage(systemName: "slash.circle"),
-                    attributes: .destructive) { _ in
-                    accountViewModel.confirmDomainUnblock(domain: domain)
-                })
-            } else {
-                actions.append(UIAction(
-                    title: String.localizedStringWithFormat(
-                        NSLocalizedString("account.domain-block-%@", comment: ""),
-                        domain),
-                    image: UIImage(systemName: "slash.circle"),
-                    attributes: .destructive) { _ in
-                    accountViewModel.confirmDomainBlock(domain: domain)
-                })
-            }
+        if let domainAction = AccountModerationActions.domainBlock(for: accountViewModel, relationship: relationship) {
+            actions.append(domainAction)
         }
 
         return UIMenu(children: actions)

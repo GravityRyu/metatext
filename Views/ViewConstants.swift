@@ -42,6 +42,15 @@ extension UIImage {
     static let highlightedButtonBackground = UIColor(white: 0, alpha: 0.5).image()
 }
 
+extension UIImage.SymbolConfiguration {
+    static func inlineAction(compatibleWith traits: UITraitCollection,
+                             weight: UIImage.SymbolWeight = .regular,
+                             scale: UIImage.SymbolScale = .medium) -> Self {
+        let pointSize = min(UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits).pointSize, 18)
+        return Self(pointSize: pointSize, weight: weight, scale: scale)
+    }
+}
+
 extension UILayoutPriority {
     static let justBelowMax: Self = .init(999)
 }

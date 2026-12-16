@@ -31,12 +31,11 @@ final class PollResultView: UIView {
 
         if selected {
             let imageView = UIImageView(
-                image: UIImage(
-                    systemName: multipleSelection ? "checkmark.square" : "checkmark.circle",
-                    withConfiguration: UIImage.SymbolConfiguration(scale: .medium)))
+                image: PollSelectionMark.image(multipleSelection: multipleSelection, selected: true))
 
-            imageView.contentMode = .scaleAspectFit
+            imageView.contentMode = .center
             imageView.setContentHuggingPriority(.required, for: .horizontal)
+            imageView.setContentCompressionResistancePriority(.required, for: .horizontal)
             horizontalStackView.addArrangedSubview(imageView)
         }
 
