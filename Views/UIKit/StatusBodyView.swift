@@ -19,37 +19,23 @@ final class StatusBodyView: UIView {
             let isContextParent = viewModel.configuration.isContextParent
             let mutableContent = NSMutableAttributedString(attributedString: viewModel.content)
             let mutableSpoilerText = NSMutableAttributedString(string: viewModel.spoilerText)
-            let contentFont = UIFont.preferredFont(forTextStyle: isContextParent ? .title3 : .callout)
-            let contentRange = NSRange(location: 0, length: mutableContent.length)
-
             contentTextView.shouldFallthrough = !isContextParent
 
-            mutableContent.removeAttribute(.font, range: contentRange)
-            mutableContent.addAttributes(
-                [.font: contentFont, .foregroundColor: UIColor.label],
-                range: contentRange)
             mutableContent.insert(emojis: viewModel.contentEmojis,
                                   view: contentTextView,
                                   identityContext: viewModel.identityContext)
-            mutableContent.resizeAttachments(toLineHeight: contentFont.lineHeight)
-            contentTextView.attributedText = mutableContent
-            contentTextView.isHidden = contentTextView.text.isEmpty
-
             mutableSpoilerText.insert(emojis: viewModel.contentEmojis,
                                       view: spoilerTextLabel,
                                       identityContext: viewModel.identityContext)
-            mutableSpoilerText.resizeAttachments(toLineHeight: spoilerTextLabel.font.lineHeight)
-            spoilerTextLabel.font = contentFont
-            spoilerTextLabel.attributedText = mutableSpoilerText
-            spoilerTextLabel.isHidden = spoilerTextLabel.text == ""
+            applyTextAppearance(content: mutableContent, spoiler: mutableSpoilerText)
+            contentTextView.isHidden = mutableContent.length == 0 || !viewModel.shouldShowContent
+            spoilerTextLabel.isHidden = mutableSpoilerText.length == 0
             toggleShowContentButton.setTitle(
                 viewModel.shouldShowContent
                     ? NSLocalizedString("status.show-less", comment: "")
                     : NSLocalizedString("status.show-more", comment: ""),
                 for: .normal)
             toggleShowContentButton.isHidden = viewModel.spoilerText.isEmpty
-
-            contentTextView.isHidden = !viewModel.shouldShowContent
 
             attachmentsView.isHidden = viewModel.attachmentViewModels.isEmpty
             attachmentsView.viewModel = viewModel
@@ -136,7 +122,7 @@ extension StatusBodyView {
                 width: width,
                 font: .preferredFont(forTextStyle: .headline))
 
-            if configuration.showContentToggled && !identityContext.identity.preferences.readingExpandSpoilers {
+            if configuration.showContentToggled != identityContext.identity.preferences.readingExpandSpoilers {
                 height += .compactSpacing
                 height += contentHeight
             }
@@ -181,6 +167,20 @@ extension StatusBodyView {
 }
 
 private extension StatusBodyView {
+    func applyTextAppearance(content: NSMutableAttributedString, spoiler: NSMutableAttributedString) {
+        let isContextParent = viewModel?.configuration.isContextParent == true
+        let font = UIFont.preferredFont(forTextStyle: isContextParent ? .title3 : .callout,
+                                        compatibleWith: traitCollection)
+        content.addAttributes([.font: font, .foregroundColor: UIColor.label],
+                              range: NSRange(location: 0, length: content.length))
+        content.resizeAttachments(toLineHeight: font.lineHeight)
+        contentTextView.attributedText = content
+
+        spoiler.resizeAttachments(toLineHeight: font.lineHeight)
+        spoilerTextLabel.font = font
+        spoilerTextLabel.attributedText = spoiler
+    }
+
     func initialSetup() {
         let stackView = UIStackView()
 
@@ -200,6 +200,9 @@ private extension StatusBodyView {
 
         contentTextView.adjustsFontForContentSizeCategory = true
         contentTextView.backgroundColor = .clear
+        contentTextView.contentInsetAdjustmentBehavior = .never
+        contentTextView.textContainer.widthTracksTextView = true
+        contentTextView.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         contentTextView.onLinkSelected = { [weak self] url in
             self?.viewModel?.urlSelected(url)
         }
@@ -227,5 +230,13 @@ private extension StatusBodyView {
             stackView.trailingAnchor.constraint(equalTo: trailingAnchor),
             stackView.bottomAnchor.constraint(equalTo: bottomAnchor)
         ])
+
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in
+            guard let content = view.contentTextView.attributedText,
+                  let spoiler = view.spoilerTextLabel.attributedText else { return }
+
+            view.applyTextAppearance(content: NSMutableAttributedString(attributedString: content),
+                                     spoiler: NSMutableAttributedString(attributedString: spoiler))
+        }
     }
 }

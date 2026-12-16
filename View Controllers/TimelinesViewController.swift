@@ -84,6 +84,8 @@ final class TimelinesViewController: UIPageViewController {
         delegate = self
 
         navigationItem.titleView = segmentedControl
+        segmentedControl.apportionsSegmentWidthsByContent = true
+        segmentedControl.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         segmentedControl.selectedSegmentIndex = 0
         segmentedControl.addAction(
             UIAction { [weak self] _ in

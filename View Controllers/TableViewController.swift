@@ -37,7 +37,8 @@ class TableViewController: UITableViewController {
     private var newItemsButtonHiddenConstraint: NSLayoutConstraint?
     private var newItemsButtonVisibleConstraint: NSLayoutConstraint?
     private var isPastInitialAppearance = false
-    private let insetBottom: Bool
+    private var needsInitialScrollPosition = true
+    private var pendingInitialAnchor: (anchor: ScrollAnchor, adjustBottomInset: Bool)?
     private weak var parentNavigationController: UINavigationController?
 
     private lazy var dataSource: TableViewDataSource = {
@@ -46,11 +47,9 @@ class TableViewController: UITableViewController {
 
     init(viewModel: CollectionViewModel,
          rootViewModel: RootViewModel? = nil,
-         insetBottom: Bool = true,
          parentNavigationController: UINavigationController? = nil) {
         self.viewModel = viewModel
         self.rootViewModel = rootViewModel
-        self.insetBottom = insetBottom
         self.parentNavigationController = parentNavigationController
 
         super.init(style: .plain)
@@ -68,7 +67,7 @@ class TableViewController: UITableViewController {
         tableView.prefetchDataSource = self
         tableView.cellLayoutMarginsFollowReadableWidth = true
         tableView.tableFooterView = UIView()
-        tableView.contentInset.bottom = bottomInset
+        tableView.contentInsetAdjustmentBehavior = .always
         tableView.isAccessibilityElement = false
         tableView.shouldGroupAccessibilityChildren = true
 
@@ -126,6 +125,12 @@ class TableViewController: UITableViewController {
         }
 
         isPastInitialAppearance = true
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+
+        setInitialScrollPositionIfNeeded()
     }
 
     override func scrollViewDidScroll(_ scrollView: UIScrollView) {
@@ -201,6 +206,7 @@ class TableViewController: UITableViewController {
         super.viewDidLayoutSubviews()
 
         sizeTableHeaderFooterViews()
+        setInitialScrollPositionIfNeeded()
     }
 
     func configureRightBarButtonItem(expandAllState: ExpandAllState) {
@@ -251,34 +257,47 @@ extension TableViewController {
     }
 
     func sizeTableHeaderFooterViews() {
-        // https://useyourloaf.com/blog/variable-height-table-view-header/
-        if let headerView = tableView.tableHeaderView {
-            let size = headerView.systemLayoutSizeFitting(
-                CGSize(width: tableView.frame.width, height: .greatestFiniteMagnitude),
-                withHorizontalFittingPriority: .required,
-                verticalFittingPriority: .fittingSizeLevel)
+        let width = tableView.bounds.width
 
-            if headerView.frame.size.height != size.height {
-                headerView.frame.size.height = size.height
+        guard width.isFinite, width > 0 else { return }
+
+        if let headerView = tableView.tableHeaderView {
+            if let height = fittingHeight(of: headerView, width: width), headerView.frame.height != height {
+                let visibleTop = tableView.contentOffset.y + tableView.adjustedContentInset.top
+                let wasShowingHeader = visibleTop <= headerView.frame.maxY
+
+                headerView.frame.size.height = height
                 tableView.tableHeaderView = headerView
                 tableView.layoutIfNeeded()
+
+                if wasShowingHeader, !needsInitialScrollPosition, !isUserScrolling {
+                    restoreContentOffset(y: max(0, visibleTop) - tableView.adjustedContentInset.top)
+                }
             }
 
             view.insertSubview(webfingerIndicatorView, aboveSubview: headerView)
         }
 
-        if let footerView = tableView.tableFooterView {
-            let size = footerView.systemLayoutSizeFitting(
-                CGSize(width: tableView.frame.width, height: .greatestFiniteMagnitude),
-                withHorizontalFittingPriority: .required,
-                verticalFittingPriority: .fittingSizeLevel)
-
-            if footerView.frame.size.height != size.height {
-                footerView.frame.size.height = size.height
-                tableView.tableFooterView = footerView
-                tableView.layoutIfNeeded()
-            }
+        if let footerView = tableView.tableFooterView,
+           let height = fittingHeight(of: footerView, width: width),
+           footerView.frame.height != height {
+            footerView.frame.size.height = height
+            tableView.tableFooterView = footerView
+            tableView.layoutIfNeeded()
         }
+    }
+
+    private func fittingHeight(of view: UIView, width: CGFloat) -> CGFloat? {
+        let size = view.systemLayoutSizeFitting(
+            CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
+            withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel)
+
+        guard size.height.isFinite, size.height >= 0, size.height < CGFloat(Int32.max) else { return nil }
+
+        let scale = max(1, tableView.traitCollection.displayScale)
+
+        return ceil(size.height * scale) / scale
     }
 }
 
@@ -393,17 +412,28 @@ extension TableViewController: ZoomAnimatorDelegate {
 
 extension TableViewController: ScrollableToTop {
     func scrollToTop(animated: Bool) {
-        guard !dataSource.snapshot().itemIdentifiers.isEmpty else { return }
-
-        tableView.scrollToRow(at: IndexPath(row: 0, section: 0), at: .top, animated: true)
+        tableView.scrollToTop(animated: animated)
     }
 }
 
 private extension TableViewController {
-    static let bottomInset: CGFloat = .newStatusButtonDimension + .defaultSpacing * 4
+    struct ScrollAnchor {
+        let item: CollectionItem?
+        let itemId: String?
+        let distanceFromVisibleTop: CGFloat
+    }
+
     static let loadingFooterDebounceInterval: TimeInterval = 0.75
 
-    var bottomInset: CGFloat { insetBottom ? Self.bottomInset : 0 }
+    var isUserScrolling: Bool {
+        tableView.isTracking || tableView.isDragging || tableView.isDecelerating
+    }
+
+    var topVisibleIndexPath: IndexPath? {
+        let visibleTop = tableView.contentOffset.y + tableView.adjustedContentInset.top
+
+        return tableView.indexPathsForVisibleRows?.first { tableView.rectForRow(at: $0).maxY > visibleTop }
+    }
 
     // swiftlint:disable:next function_body_length
     func setupViewModelBindings() {
@@ -469,7 +499,7 @@ private extension TableViewController {
                     self.hideNewItemsView()
                 }
             })
-            .compactMap { [weak self] _ in self?.tableView.indexPathsForVisibleRows?.first }
+            .compactMap { [weak self] _ in self?.topVisibleIndexPath }
             .sink { [weak self] in
                 guard let self = self else { return }
 
@@ -500,41 +530,32 @@ private extension TableViewController {
     }
 
     func update(_ update: CollectionUpdate) {
-        let positionMaintenanceOffset: CGFloat
-        let preUpdateContentOffsetY = tableView.contentOffset.y
-        var setPreviousOffset = false
+        let visibleTop = tableView.contentOffset.y + tableView.adjustedContentInset.top
+        let offsetFromTop = needsInitialScrollPosition ? 0 : max(0, visibleTop)
+        let showingHeader = tableView.tableHeaderView.map { $0.frame.maxY > visibleTop } ?? false
         let firstItemId = dataSource.snapshot().itemIdentifiers.first?.itemId
+        let anchor = scrollAnchor(for: update,
+                                  visibleTop: visibleTop,
+                                  preserveVisibleRow: !showingHeader && offsetFromTop > 0)
 
-        if let itemId = update.maintainScrollPositionItemId,
-           let indexPath = dataSource.indexPath(itemId: itemId) {
-            positionMaintenanceOffset = tableView.rectForRow(at: indexPath).origin.y
-                - tableView.safeAreaInsets.top - preUpdateContentOffsetY
-        } else {
-            positionMaintenanceOffset = 0
-        }
+        dataSource.applySnapshotUsingReloadData(update.sections.snapshot()) { [weak self] in
+            guard let self = self, let tableView = self.tableView else { return }
 
-        if let headerView = tableView.tableHeaderView,
-           let headerViewWindowFrame = view.window?.convert(headerView.frame, from: headerView),
-           headerViewWindowFrame.maxY > 0 {
-            setPreviousOffset = true
-        }
-
-        self.dataSource.applySnapshotUsingReloadData(update.sections.snapshot()) { [weak self] in
-            guard let self = self else { return }
-
-            if let itemId = update.maintainScrollPositionItemId,
-               let indexPath = self.dataSource.indexPath(itemId: itemId) {
-                if update.shouldAdjustContentInset {
-                    self.tableView.contentInset.bottom = max(
-                        self.tableView.safeAreaLayoutGuide.layoutFrame.height
-                            - self.tableView.rectForRow(at: indexPath).height,
-                        self.bottomInset)
+            if self.needsInitialScrollPosition {
+                if let anchor = anchor {
+                    self.pendingInitialAnchor = (anchor, update.shouldAdjustContentInset)
                 }
 
-                self.tableView.scrollToRow(at: indexPath, at: .top, animated: false)
-                self.tableView.contentOffset.y -= positionMaintenanceOffset
+                self.setInitialScrollPositionIfNeeded()
+                return
+            }
 
-                if self.viewModel.announcesNewItems,
+            guard !self.isUserScrolling else { return }
+
+            if let anchor = anchor,
+               self.restoreScrollAnchor(anchor, adjustBottomInset: update.shouldAdjustContentInset) {
+                if update.maintainScrollPositionItemId != nil,
+                   self.viewModel.announcesNewItems,
                    let firstItemId = firstItemId,
                    let newFirstItem = self.dataSource.snapshot().itemIdentifiers.first,
                    let newFirstItemId = newFirstItem.itemId,
@@ -543,11 +564,90 @@ private extension TableViewController {
                         self.announceNewItems(newestItem: newFirstItem)
                     }
                 }
-            } else if setPreviousOffset {
-                self.tableView.contentOffset.y = preUpdateContentOffsetY
+            } else if showingHeader || offsetFromTop == 0 {
+                tableView.layoutIfNeeded()
+                self.restoreContentOffset(y: offsetFromTop - tableView.adjustedContentInset.top)
+            }
+        }
+    }
+
+    func setInitialScrollPositionIfNeeded() {
+        guard needsInitialScrollPosition, tableView.window != nil, !tableView.bounds.isEmpty else { return }
+
+        needsInitialScrollPosition = false
+        let pendingAnchor = pendingInitialAnchor
+        pendingInitialAnchor = nil
+
+        guard !isUserScrolling else { return }
+
+        if let pendingAnchor = pendingAnchor,
+           restoreScrollAnchor(pendingAnchor.anchor, adjustBottomInset: pendingAnchor.adjustBottomInset) {
+            return
+        }
+
+        tableView.scrollToTop(animated: false)
+    }
+
+    func scrollAnchor(for update: CollectionUpdate,
+                      visibleTop: CGFloat,
+                      preserveVisibleRow: Bool) -> ScrollAnchor? {
+        if let id = update.maintainScrollPositionItemId {
+            guard let indexPath = dataSource.indexPath(itemId: id) else {
+                return ScrollAnchor(item: nil, itemId: id, distanceFromVisibleTop: 0)
             }
 
-            self.tableView.layoutIfNeeded()
+            let distance = needsInitialScrollPosition ? 0 : tableView.rectForRow(at: indexPath).minY - visibleTop
+
+            return ScrollAnchor(item: dataSource.itemIdentifier(for: indexPath),
+                                itemId: id,
+                                distanceFromVisibleTop: distance)
+        }
+
+        guard preserveVisibleRow,
+              !(viewModel is SearchViewModel),
+              let indexPath = topVisibleIndexPath,
+              let item = dataSource.itemIdentifier(for: indexPath)
+        else { return nil }
+
+        return ScrollAnchor(item: item,
+                            itemId: item.itemId,
+                            distanceFromVisibleTop: tableView.rectForRow(at: indexPath).minY - visibleTop)
+    }
+
+    func restoreScrollAnchor(_ anchor: ScrollAnchor, adjustBottomInset: Bool) -> Bool {
+        guard let indexPath = anchor.item.flatMap(dataSource.indexPath(for:))
+            ?? anchor.itemId.flatMap(dataSource.indexPath(itemId:))
+        else { return false }
+
+        tableView.layoutIfNeeded()
+
+        if tableView.cellForRow(at: indexPath) == nil {
+            tableView.scrollToRow(at: indexPath, at: .top, animated: false)
+            tableView.layoutIfNeeded()
+        }
+
+        let targetOffset = tableView.rectForRow(at: indexPath).minY
+            - tableView.adjustedContentInset.top - anchor.distanceFromVisibleTop
+
+        if adjustBottomInset {
+            // A short thread still needs enough scroll range to keep its parent at the same position.
+            let systemBottomInset = tableView.adjustedContentInset.bottom - tableView.contentInset.bottom
+            tableView.contentInset.bottom = max(
+                0, targetOffset + tableView.bounds.height - tableView.contentSize.height - systemBottomInset)
+        }
+
+        restoreContentOffset(y: targetOffset)
+        return true
+    }
+
+    func restoreContentOffset(y: CGFloat) {
+        let minY = -tableView.adjustedContentInset.top
+        let maxY = max(
+            minY, tableView.contentSize.height - tableView.bounds.height + tableView.adjustedContentInset.bottom)
+        let offset = min(max(y, minY), maxY)
+
+        if tableView.contentOffset.y != offset {
+            tableView.setContentOffset(CGPoint(x: tableView.contentOffset.x, y: offset), animated: false)
         }
     }
 

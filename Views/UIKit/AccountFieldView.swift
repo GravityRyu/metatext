@@ -9,7 +9,8 @@ final class AccountFieldView: UIView {
     let nameLabel = AnimatedAttachmentLabel()
     let valueTextView = TouchFallthroughTextView()
     let checkButton = UIButton()
-    private var valueTextViewTrailingConstraint: NSLayoutConstraint?
+    private let columns = UIStackView()
+    private var nameWidthConstraint: NSLayoutConstraint?
     private var cancellables = Set<AnyCancellable>()
 
     // swiftlint:disable:next function_body_length
@@ -26,25 +27,29 @@ final class AccountFieldView: UIView {
 
         backgroundColor = .systemBackground
 
+        addSubview(columns)
+        columns.translatesAutoresizingMaskIntoConstraints = false
+        columns.spacing = .hairline
+        columns.backgroundColor = .separator
+
         let nameBackgroundView = UIView()
 
-        addSubview(nameBackgroundView)
-        nameBackgroundView.translatesAutoresizingMaskIntoConstraints = false
+        columns.addArrangedSubview(nameBackgroundView)
         nameBackgroundView.backgroundColor = .secondarySystemBackground
 
         let valueBackgroundView = UIView()
 
-        addSubview(valueBackgroundView)
-        valueBackgroundView.translatesAutoresizingMaskIntoConstraints = false
+        columns.addArrangedSubview(valueBackgroundView)
         valueBackgroundView.backgroundColor = verifiedAt == nil
             ? .systemBackground
-            : UIColor.systemGreen.withAlphaComponent(0.25)
+            : UIColor.systemGreen.withAlphaComponent(0.12)
 
-        addSubview(nameLabel)
+        nameBackgroundView.addSubview(nameLabel)
         nameLabel.translatesAutoresizingMaskIntoConstraints = false
         nameLabel.numberOfLines = 0
-        nameLabel.font = .preferredFont(forTextStyle: .headline)
-        nameLabel.textAlignment = .center
+        nameLabel.lineBreakMode = .byWordWrapping
+        nameLabel.font = .preferredFont(forTextStyle: .subheadline, compatibleWith: traitCollection)
+        nameLabel.textAlignment = .natural
         nameLabel.textColor = .secondaryLabel
 
         let mutableName = NSMutableAttributedString(string: name)
@@ -53,23 +58,21 @@ final class AccountFieldView: UIView {
         mutableName.resizeAttachments(toLineHeight: nameLabel.font.lineHeight)
         nameLabel.attributedText = mutableName
 
-        let dividerView = UIView()
-
-        addSubview(dividerView)
-        dividerView.translatesAutoresizingMaskIntoConstraints = false
-        dividerView.backgroundColor = .separator
-
-        addSubview(valueTextView)
-        valueTextView.translatesAutoresizingMaskIntoConstraints = false
+        let valueStackView = UIStackView(arrangedSubviews: [checkButton, valueTextView])
+        valueBackgroundView.addSubview(valueStackView)
+        valueStackView.translatesAutoresizingMaskIntoConstraints = false
+        valueStackView.alignment = .center
+        valueStackView.spacing = .compactSpacing
         valueTextView.backgroundColor = .clear
+        valueTextView.textContainer.lineBreakMode = .byWordWrapping
 
         if verifiedAt != nil {
             valueTextView.linkTextAttributes = [
-                .foregroundColor: UIColor.systemGreen as Any,
-                .underlineColor: UIColor.clear]
+                .foregroundColor: UIColor.label,
+                .underlineStyle: NSUnderlineStyle.single.rawValue]
         }
 
-        let valueFont = UIFont.preferredFont(forTextStyle: verifiedAt == nil ? .body : .headline)
+        let valueFont = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traitCollection)
         let mutableValue = NSMutableAttributedString(attributedString: value)
         let valueRange = NSRange(location: 0, length: mutableValue.length)
 
@@ -82,7 +85,7 @@ final class AccountFieldView: UIView {
         mutableValue.resizeAttachments(toLineHeight: valueFont.lineHeight)
 
         valueTextView.attributedText = mutableValue
-        valueTextView.textAlignment = .center
+        valueTextView.textAlignment = .natural
 
         checkButton.setImage(
             UIImage(
@@ -90,8 +93,6 @@ final class AccountFieldView: UIView {
                 withConfiguration: UIImage.SymbolConfiguration(scale: .small)),
             for: .normal)
 
-        addSubview(checkButton)
-        checkButton.translatesAutoresizingMaskIntoConstraints = false
         checkButton.tintColor = .systemGreen
         checkButton.isHidden = verifiedAt == nil
         checkButton.showsMenuAsPrimaryAction = true
@@ -107,46 +108,29 @@ final class AccountFieldView: UIView {
                 children: [UIAction(title: NSLocalizedString("ok", comment: "")) { _ in }])
         }
 
-        let nameLabelBottomConstraint = nameLabel.bottomAnchor.constraint(
-            equalTo: bottomAnchor,
-            constant: -.defaultSpacing)
-        let valueTextViewBottomConstraint = valueTextView.bottomAnchor.constraint(
-            lessThanOrEqualTo: bottomAnchor,
-            constant: -.defaultSpacing)
-        valueTextViewTrailingConstraint = valueTextView.trailingAnchor.constraint(
-            equalTo: trailingAnchor,
-            constant: -.defaultSpacing)
-
-        for constraint in [nameLabelBottomConstraint, valueTextViewBottomConstraint] {
-            constraint.priority = .justBelowMax
-        }
+        let nameWidth = nameBackgroundView.widthAnchor.constraint(equalTo: columns.widthAnchor, multiplier: 0.35)
+        nameWidthConstraint = nameWidth
 
         NSLayoutConstraint.activate([
-            nameLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: .defaultSpacing),
-            nameLabel.topAnchor.constraint(equalTo: topAnchor, constant: .defaultSpacing),
-            nameLabelBottomConstraint,
-            dividerView.leadingAnchor.constraint(equalTo: nameLabel.trailingAnchor, constant: .defaultSpacing),
-            dividerView.topAnchor.constraint(equalTo: topAnchor),
-            dividerView.bottomAnchor.constraint(equalTo: bottomAnchor),
-            dividerView.widthAnchor.constraint(equalToConstant: .hairline),
-            checkButton.leadingAnchor.constraint(equalTo: dividerView.trailingAnchor, constant: .defaultSpacing),
-            valueTextView.leadingAnchor.constraint(
-                equalTo: verifiedAt == nil ? dividerView.trailingAnchor : checkButton.trailingAnchor,
+            nameWidth,
+            columns.leadingAnchor.constraint(equalTo: leadingAnchor),
+            columns.trailingAnchor.constraint(equalTo: trailingAnchor),
+            columns.topAnchor.constraint(equalTo: topAnchor),
+            columns.bottomAnchor.constraint(equalTo: bottomAnchor),
+            nameLabel.leadingAnchor.constraint(equalTo: nameBackgroundView.leadingAnchor, constant: .defaultSpacing),
+            nameLabel.trailingAnchor.constraint(equalTo: nameBackgroundView.trailingAnchor, constant: -.defaultSpacing),
+            nameLabel.topAnchor.constraint(greaterThanOrEqualTo: nameBackgroundView.topAnchor, constant: .defaultSpacing),
+            nameLabel.centerYAnchor.constraint(equalTo: nameBackgroundView.centerYAnchor),
+            valueStackView.leadingAnchor.constraint(
+                equalTo: valueBackgroundView.leadingAnchor,
                 constant: .defaultSpacing),
-            valueTextView.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: .defaultSpacing),
-            valueTextViewTrailingConstraint!,
-            valueTextViewBottomConstraint,
-            nameLabel.widthAnchor.constraint(equalTo: widthAnchor, multiplier: 1 / 3),
-            checkButton.centerYAnchor.constraint(equalTo: valueTextView.centerYAnchor),
-            valueTextView.centerYAnchor.constraint(equalTo: nameLabel.centerYAnchor),
-            nameBackgroundView.leadingAnchor.constraint(equalTo: leadingAnchor),
-            nameBackgroundView.topAnchor.constraint(equalTo: topAnchor),
-            nameBackgroundView.trailingAnchor.constraint(equalTo: dividerView.leadingAnchor),
-            nameBackgroundView.bottomAnchor.constraint(equalTo: bottomAnchor),
-            valueBackgroundView.leadingAnchor.constraint(equalTo: dividerView.trailingAnchor),
-            valueBackgroundView.topAnchor.constraint(equalTo: topAnchor),
-            valueBackgroundView.trailingAnchor.constraint(equalTo: trailingAnchor),
-            valueBackgroundView.bottomAnchor.constraint(equalTo: bottomAnchor)
+            valueStackView.trailingAnchor.constraint(
+                equalTo: valueBackgroundView.trailingAnchor,
+                constant: -.defaultSpacing),
+            valueStackView.topAnchor.constraint(
+                greaterThanOrEqualTo: valueBackgroundView.topAnchor,
+                constant: .defaultSpacing),
+            valueStackView.centerYAnchor.constraint(equalTo: valueBackgroundView.centerYAnchor)
         ])
 
         let accessibilityAttributedLabel = NSMutableAttributedString(attributedString: mutableName)
@@ -183,6 +167,10 @@ final class AccountFieldView: UIView {
         self.accessibilityCustomActions = accessibilityCustomActions
 
         configureUserInteractionEnabledForAccessibility()
+
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: AccountFieldView, _) in
+            view.updateFonts()
+        }
     }
 
     @available(*, unavailable)
@@ -190,12 +178,13 @@ final class AccountFieldView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    override func layoutSubviews() {
-        super.layoutSubviews()
+    func setStackedLayout(_ isStacked: Bool) {
+        let axis: NSLayoutConstraint.Axis = isStacked ? .vertical : .horizontal
+        guard columns.axis != axis else { return }
 
-        if !checkButton.isHidden {
-            valueTextViewTrailingConstraint?.constant = -.defaultSpacing * 2 - checkButton.frame.width
-        }
+        nameWidthConstraint?.isActive = false
+        columns.axis = axis
+        nameWidthConstraint?.isActive = !isStacked
     }
 }
 
@@ -210,5 +199,20 @@ private extension AccountFieldView {
 
     func configureUserInteractionEnabledForAccessibility() {
         valueTextView.isUserInteractionEnabled = !UIAccessibility.isVoiceOverRunning
+    }
+
+    func updateFonts() {
+        let nameFont = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traitCollection)
+        nameLabel.font = nameFont
+        if let name = nameLabel.attributedText?.mutableCopy() as? NSMutableAttributedString {
+            name.resizeAttachments(toLineHeight: nameFont.lineHeight)
+            nameLabel.attributedText = name
+        }
+
+        guard let value = valueTextView.attributedText?.mutableCopy() as? NSMutableAttributedString else { return }
+        let valueFont = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traitCollection)
+        value.addAttribute(.font, value: valueFont, range: NSRange(location: 0, length: value.length))
+        value.resizeAttachments(toLineHeight: valueFont.lineHeight)
+        valueTextView.attributedText = value
     }
 }

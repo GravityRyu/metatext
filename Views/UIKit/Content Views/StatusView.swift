@@ -8,6 +8,13 @@ import UIKit
 import ViewModels
 
 final class StatusView: UIView {
+    private final class NameButton: UIButton {
+        // The author labels size this overlay through its edge constraints.
+        override var intrinsicContentSize: CGSize {
+            CGSize(width: UIView.noIntrinsicMetric, height: UIView.noIntrinsicMetric)
+        }
+    }
+
     let avatarImageView = SDAnimatedImageView()
     let rebloggerAvatarImageView = SDAnimatedImageView()
     let avatarButton = UIButton()
@@ -16,7 +23,7 @@ final class StatusView: UIView {
     let rebloggerButton = UIButton()
     let displayNameLabel = AnimatedAttachmentLabel()
     let accountLabel = UILabel()
-    let nameButton = UIButton()
+    let nameButton: UIButton = NameButton()
     let timeLabel = UILabel()
     let bodyView = StatusBodyView()
     let showThreadIndicator = UIButton(type: .system)
@@ -31,28 +38,34 @@ final class StatusView: UIView {
     let shareButton = UIButton()
     let menuButton = UIButton()
     let buttonsStackView = UIStackView()
-    private lazy var actionButtonsMinimumHeight = buttonsStackView.heightAnchor.constraint(
-        greaterThanOrEqualToConstant: .minimumButtonDimension * 2 / 3)
-    private lazy var contextActionButtonsHeight = buttonsStackView.heightAnchor.constraint(
-        equalToConstant: .minimumButtonDimension)
     let reportSelectionSwitch = UISwitch()
 
     private let containerStackView = UIStackView()
     private let sideStackView = UIStackView()
     private let mainStackView = UIStackView()
     private let avatarContainerView = UIView()
+    private let infoIconContainerView = UIView()
     private let nameAccountContainerStackView = UIStackView()
     private let nameAccountTimeStackView = UIStackView()
+    private let authorStackView = UIStackView()
+    private let authorTimeSpacer = UIView()
+    private lazy var minimumInlineHandleWidth = accountLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 0)
     private let contextParentTimeApplicationStackView = UIStackView()
     private let timeVisibilityDividerLabel = UILabel()
     private let visibilityApplicationDividerLabel = UILabel()
-    private let contextParentTopNameAccountSpacingView = UIView()
-    private let contextParentBottomNameAccountSpacingView = UIView()
     private let interactionsDividerView = UIView()
     private let interactionsStackView = UIStackView()
     private let buttonsDividerView = UIView()
     private let inReplyToView = UIView()
     private let hasReplyFollowingView = UIView()
+    private lazy var threadLineConstraints = [
+        inReplyToView.centerXAnchor.constraint(equalTo: avatarImageView.centerXAnchor),
+        inReplyToView.topAnchor.constraint(equalTo: topAnchor),
+        inReplyToView.bottomAnchor.constraint(equalTo: avatarImageView.topAnchor),
+        hasReplyFollowingView.centerXAnchor.constraint(equalTo: avatarImageView.centerXAnchor),
+        hasReplyFollowingView.topAnchor.constraint(equalTo: avatarImageView.bottomAnchor),
+        hasReplyFollowingView.bottomAnchor.constraint(equalTo: bottomAnchor)
+    ]
     private var statusConfiguration: StatusContentConfiguration
     private let avatarWidthConstraint: NSLayoutConstraint
     private let avatarHeightConstraint: NSLayoutConstraint
@@ -94,7 +107,8 @@ extension StatusView {
                                 status: Status,
                                 configuration: CollectionItem.StatusConfiguration) -> CGFloat {
         var height = CGFloat.defaultSpacing * 2
-        let bodyWidth = width - .defaultSpacing - .avatarDimension
+        let bodyWidth = max(0, configuration.isContextParent ? width : width - .defaultSpacing - .avatarDimension)
+        let isAccessibilitySize = UITraitCollection.current.preferredContentSizeCategory.isAccessibilityCategory
 
         if status.reblog != nil || configuration.isPinned {
             height += UIFont.preferredFont(forTextStyle: .caption1).lineHeight + .compactSpacing
@@ -104,7 +118,11 @@ extension StatusView {
             height += .avatarDimension + .minimumButtonDimension * 2.5 + .hairline * 2 + .compactSpacing * 4
         } else {
             height += UIFont.preferredFont(forTextStyle: .headline).lineHeight
-                + .compactSpacing + .minimumButtonDimension / 2
+                + .compactSpacing + .minimumButtonDimension
+
+            if isAccessibilitySize {
+                height += (UIFont.preferredFont(forTextStyle: .subheadline).lineHeight + .compactSpacing) * 2
+            }
         }
 
         height += StatusBodyView.estimatedHeight(
@@ -148,18 +166,21 @@ private extension StatusView {
 
     // swiftlint:disable function_body_length
     func initialSetup() {
+        preservesSuperviewLayoutMargins = true
+        directionalLayoutMargins = .init(
+            top: .defaultSpacing, leading: .defaultSpacing, bottom: .defaultSpacing, trailing: .defaultSpacing)
         addSubview(containerStackView)
         containerStackView.translatesAutoresizingMaskIntoConstraints = false
         containerStackView.spacing = .defaultSpacing
 
         infoIcon.tintColor = .secondaryLabel
         infoIcon.contentMode = .scaleAspectFit
-        infoIcon.setContentCompressionResistancePriority(.required, for: .vertical)
+        infoIconContainerView.addSubview(infoIcon)
+        infoIcon.translatesAutoresizingMaskIntoConstraints = false
 
         sideStackView.axis = .vertical
-        sideStackView.alignment = .trailing
         sideStackView.spacing = .compactSpacing
-        sideStackView.addArrangedSubview(infoIcon)
+        sideStackView.addArrangedSubview(infoIconContainerView)
         sideStackView.addArrangedSubview(UIView())
         containerStackView.addArrangedSubview(sideStackView)
 
@@ -170,8 +191,8 @@ private extension StatusView {
         infoLabel.font = .preferredFont(forTextStyle: .caption1)
         infoLabel.textColor = .secondaryLabel
         infoLabel.adjustsFontForContentSizeCategory = true
+        infoLabel.numberOfLines = 0
         infoLabel.isUserInteractionEnabled = true
-        infoLabel.setContentHuggingPriority(.required, for: .vertical)
         mainStackView.addArrangedSubview(infoLabel)
 
         infoLabel.addSubview(rebloggerButton)
@@ -194,24 +215,26 @@ private extension StatusView {
 
         displayNameLabel.font = .preferredFont(forTextStyle: .headline)
         displayNameLabel.adjustsFontForContentSizeCategory = true
-        displayNameLabel.setContentHuggingPriority(.required, for: .horizontal)
-        displayNameLabel.setContentHuggingPriority(.required, for: .vertical)
-        displayNameLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
-        nameAccountTimeStackView.addArrangedSubview(displayNameLabel)
+        displayNameLabel.lineBreakMode = .byTruncatingTail
+        authorStackView.addArrangedSubview(displayNameLabel)
 
         accountLabel.font = .preferredFont(forTextStyle: .subheadline)
         accountLabel.adjustsFontForContentSizeCategory = true
         accountLabel.textColor = .secondaryLabel
-        accountLabel.setContentHuggingPriority(.required, for: .horizontal)
-        accountLabel.setContentHuggingPriority(.required, for: .vertical)
-        nameAccountTimeStackView.addArrangedSubview(accountLabel)
+        accountLabel.lineBreakMode = .byTruncatingTail
+        accountLabel.setContentCompressionResistancePriority(.init(749), for: .horizontal)
+        minimumInlineHandleWidth.priority = .init(751)
+        authorStackView.addArrangedSubview(accountLabel)
+        authorStackView.spacing = .compactSpacing
+
+        nameAccountTimeStackView.addArrangedSubview(authorStackView)
+        nameAccountTimeStackView.addArrangedSubview(authorTimeSpacer)
 
         timeLabel.font = .preferredFont(forTextStyle: .subheadline)
         timeLabel.adjustsFontForContentSizeCategory = true
         timeLabel.textColor = .secondaryLabel
-        timeLabel.textAlignment = .right
-        timeLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
-        timeLabel.setContentHuggingPriority(.required, for: .vertical)
+        timeLabel.lineBreakMode = .byTruncatingTail
+        timeLabel.setContentCompressionResistancePriority(.init(752), for: .horizontal)
         nameAccountTimeStackView.addArrangedSubview(timeLabel)
 
         nameAccountContainerStackView.spacing = .defaultSpacing
@@ -250,11 +273,14 @@ private extension StatusView {
         showThreadIndicator.setTitle(NSLocalizedString("status.show-thread", comment: ""), for: .normal)
         showThreadIndicator.titleLabel?.adjustsFontForContentSizeCategory = true
         showThreadIndicator.titleLabel?.font = .preferredFont(forTextStyle: .callout)
+        showThreadIndicator.titleLabel?.numberOfLines = 0
+        showThreadIndicator.contentHorizontalAlignment = .leading
         showThreadIndicator.isUserInteractionEnabled = false
 
         contextParentTimeLabel.font = .preferredFont(forTextStyle: .footnote)
         contextParentTimeLabel.adjustsFontForContentSizeCategory = true
         contextParentTimeLabel.textColor = .secondaryLabel
+        contextParentTimeLabel.numberOfLines = 0
         contextParentTimeLabel.setContentHuggingPriority(.required, for: .horizontal)
         contextParentTimeApplicationStackView.addArrangedSubview(contextParentTimeLabel)
 
@@ -278,6 +304,10 @@ private extension StatusView {
 
         applicationButton.titleLabel?.font = .preferredFont(forTextStyle: .footnote)
         applicationButton.titleLabel?.adjustsFontForContentSizeCategory = true
+        applicationButton.titleLabel?.numberOfLines = 0
+        applicationButton.titleLabel?.lineBreakMode = .byWordWrapping
+        applicationButton.contentHorizontalAlignment = .leading
+        applicationButton.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         applicationButton.setTitleColor(.secondaryLabel, for: .disabled)
         applicationButton.setContentHuggingPriority(.required, for: .horizontal)
         applicationButton.addAction(
@@ -294,11 +324,14 @@ private extension StatusView {
         contextParentTimeApplicationStackView.addArrangedSubview(UIView())
 
         contextParentTimeApplicationStackView.spacing = .compactSpacing
+        contextParentTimeApplicationStackView.alignment = .center
         mainStackView.addArrangedSubview(contextParentTimeApplicationStackView)
 
         for view in [interactionsDividerView, buttonsDividerView] {
             view.backgroundColor = .opaqueSeparator
-            view.heightAnchor.constraint(equalToConstant: .hairline).isActive = true
+            let height = view.heightAnchor.constraint(equalToConstant: .hairline)
+            height.priority = .justBelowMax
+            height.isActive = true
         }
 
         mainStackView.addArrangedSubview(interactionsDividerView)
@@ -356,22 +389,27 @@ private extension StatusView {
         actionConfiguration.baseForegroundColor = .secondaryLabel
         actionConfiguration.imagePadding = 2
         actionConfiguration.contentInsets = .zero
-        actionConfiguration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
-            var attributes = attributes
-            attributes.font = .preferredFont(forTextStyle: .footnote)
-            return attributes
-        }
+        actionConfiguration.titleLineBreakMode = .byTruncatingTail
 
         for button in actionButtons {
             button.configuration = actionConfiguration
+            button.contentHorizontalAlignment = .center
+            button.titleLabel?.numberOfLines = 1
             button.titleLabel?.adjustsFontForContentSizeCategory = true
             button.titleLabel?.adjustsFontSizeToFitWidth = true
+            button.titleLabel?.minimumScaleFactor = 0.75
             buttonsStackView.addArrangedSubview(button)
-            button.widthAnchor.constraint(greaterThanOrEqualToConstant: .minimumButtonDimension).isActive = true
+            let minimumWidth = button.widthAnchor.constraint(greaterThanOrEqualToConstant: .minimumButtonDimension)
+            minimumWidth.priority = .justBelowMax
+            minimumWidth.isActive = true
         }
 
-        buttonsStackView.distribution = .equalSpacing
+        buttonsStackView.distribution = .fillEqually
         mainStackView.addArrangedSubview(buttonsStackView)
+        let minimumActionHeight = buttonsStackView.heightAnchor.constraint(
+            greaterThanOrEqualToConstant: .minimumButtonDimension)
+        minimumActionHeight.priority = .justBelowMax
+        minimumActionHeight.isActive = true
 
         avatarContainerView.addSubview(avatarImageView)
         avatarImageView.translatesAutoresizingMaskIntoConstraints = false
@@ -406,11 +444,20 @@ private extension StatusView {
         reportSelectionSwitch.setContentHuggingPriority(.defaultLow, for: .vertical)
         reportSelectionSwitch.isHidden = true
 
+        let sideWidth = sideStackView.widthAnchor.constraint(equalToConstant: .avatarDimension)
+        sideWidth.priority = .justBelowMax
+        let metadataHeight = contextParentTimeApplicationStackView.heightAnchor.constraint(
+            greaterThanOrEqualToConstant: .minimumButtonDimension / 2)
+        metadataHeight.priority = .justBelowMax
+        let interactionsHeight = interactionsStackView.heightAnchor.constraint(
+            greaterThanOrEqualToConstant: .minimumButtonDimension)
+        interactionsHeight.priority = .justBelowMax
+
         NSLayoutConstraint.activate([
-            containerStackView.topAnchor.constraint(equalTo: readableContentGuide.topAnchor),
+            containerStackView.topAnchor.constraint(equalTo: layoutMarginsGuide.topAnchor),
             containerStackView.leadingAnchor.constraint(equalTo: readableContentGuide.leadingAnchor),
             containerStackView.trailingAnchor.constraint(equalTo: readableContentGuide.trailingAnchor),
-            containerStackView.bottomAnchor.constraint(equalTo: readableContentGuide.bottomAnchor),
+            containerStackView.bottomAnchor.constraint(equalTo: layoutMarginsGuide.bottomAnchor),
             avatarContainerView.widthAnchor.constraint(equalToConstant: .avatarDimension),
             avatarContainerView.heightAnchor.constraint(equalToConstant: .avatarDimension),
             avatarWidthConstraint,
@@ -421,24 +468,29 @@ private extension StatusView {
             rebloggerAvatarImageView.heightAnchor.constraint(equalToConstant: .avatarDimension / 2),
             rebloggerAvatarImageView.trailingAnchor.constraint(equalTo: avatarContainerView.trailingAnchor),
             rebloggerAvatarImageView.bottomAnchor.constraint(equalTo: avatarContainerView.bottomAnchor),
-            sideStackView.widthAnchor.constraint(equalToConstant: .avatarDimension),
+            sideWidth,
             avatarButton.leadingAnchor.constraint(equalTo: avatarImageView.leadingAnchor),
             avatarButton.topAnchor.constraint(equalTo: avatarImageView.topAnchor),
             avatarButton.bottomAnchor.constraint(equalTo: avatarImageView.bottomAnchor),
             avatarButton.trailingAnchor.constraint(equalTo: avatarImageView.trailingAnchor),
-            infoIcon.centerYAnchor.constraint(equalTo: infoLabel.centerYAnchor),
-            nameButton.leadingAnchor.constraint(equalTo: displayNameLabel.leadingAnchor),
-            nameButton.topAnchor.constraint(equalTo: displayNameLabel.topAnchor),
-            nameButton.trailingAnchor.constraint(equalTo: accountLabel.trailingAnchor),
-            nameButton.bottomAnchor.constraint(equalTo: accountLabel.bottomAnchor),
-            contextParentTimeApplicationStackView.heightAnchor.constraint(
-                greaterThanOrEqualToConstant: .minimumButtonDimension / 2),
-            interactionsStackView.heightAnchor.constraint(greaterThanOrEqualToConstant: .minimumButtonDimension),
+            infoIcon.centerYAnchor.constraint(equalTo: infoIconContainerView.centerYAnchor),
+            infoIcon.trailingAnchor.constraint(equalTo: infoIconContainerView.trailingAnchor),
+            infoIconContainerView.heightAnchor.constraint(equalTo: infoLabel.heightAnchor),
+            nameButton.leadingAnchor.constraint(equalTo: authorStackView.leadingAnchor),
+            nameButton.topAnchor.constraint(equalTo: authorStackView.topAnchor),
+            nameButton.trailingAnchor.constraint(equalTo: authorStackView.trailingAnchor),
+            nameButton.bottomAnchor.constraint(equalTo: authorStackView.bottomAnchor),
+            metadataHeight,
+            interactionsHeight,
             rebloggerButton.leadingAnchor.constraint(equalTo: infoLabel.leadingAnchor),
             rebloggerButton.topAnchor.constraint(equalTo: infoLabel.topAnchor),
             rebloggerButton.trailingAnchor.constraint(equalTo: infoLabel.trailingAnchor),
             rebloggerButton.bottomAnchor.constraint(equalTo: infoLabel.bottomAnchor)
         ])
+
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in
+            view.updateTextAndActionLayout()
+        }
 
         NotificationCenter.default.publisher(for: UIAccessibility.voiceOverStatusDidChangeNotification)
             .sink { [weak self] _ in self?.configureUserInteractionEnabledForAccessibility() }
@@ -469,21 +521,15 @@ private extension StatusView {
         rebloggerAvatarImageView.isHidden = !viewModel.isReblog
         rebloggerAvatarImageView.sd_setImage(with: viewModel.isReblog ? viewModel.rebloggerAvatarURL : nil)
 
-        if isContextParent, avatarContainerView.superview !== nameAccountContainerStackView {
-            nameAccountContainerStackView.insertArrangedSubview(avatarContainerView, at: 0)
+        if isContextParent {
+            if avatarContainerView.superview !== nameAccountContainerStackView {
+                nameAccountContainerStackView.insertArrangedSubview(avatarContainerView, at: 0)
+            }
         } else if avatarContainerView.superview !== sideStackView {
             sideStackView.insertArrangedSubview(avatarContainerView, at: 1)
         }
 
-        NSLayoutConstraint.activate([
-            inReplyToView.centerXAnchor.constraint(equalTo: avatarImageView.centerXAnchor),
-            inReplyToView.topAnchor.constraint(equalTo: topAnchor),
-            inReplyToView.bottomAnchor.constraint(equalTo: avatarImageView.topAnchor),
-            hasReplyFollowingView.centerXAnchor.constraint(equalTo: avatarImageView.centerXAnchor),
-            hasReplyFollowingView.topAnchor.constraint(equalTo: avatarImageView.bottomAnchor),
-            hasReplyFollowingView.bottomAnchor.constraint(equalTo: bottomAnchor)
-        ])
-
+        NSLayoutConstraint.activate(threadLineConstraints)
         inReplyToView.isHidden = !viewModel.configuration.isReplyInContext
         hasReplyFollowingView.isHidden = !viewModel.configuration.hasReplyFollowing
 
@@ -505,7 +551,6 @@ private extension StatusView {
                 systemName: "arrow.2.squarepath",
                 withConfiguration: UIImage.SymbolConfiguration(scale: .small))
             infoLabel.isHidden = false
-            infoIcon.isHidden = false
             rebloggerButton.isHidden = false
         } else if viewModel.configuration.isPinned {
             let pinnedText: String
@@ -518,22 +563,21 @@ private extension StatusView {
             }
 
             infoLabel.text = pinnedText
-            infoIcon.centerYAnchor.constraint(equalTo: infoLabel.centerYAnchor).isActive = true
             infoIcon.image = UIImage(
                 systemName: "pin",
                 withConfiguration: UIImage.SymbolConfiguration(scale: .small))
             infoLabel.isHidden = false
-            infoIcon.isHidden = false
             rebloggerButton.isHidden = true
         } else {
             infoLabel.text = nil
             infoIcon.image = nil
             infoLabel.isHidden = true
-            infoIcon.isHidden = true
             rebloggerButton.setTitle(nil, for: .normal)
             rebloggerButton.setImage(nil, for: .normal)
             rebloggerButton.isHidden = true
         }
+
+        infoIconContainerView.isHidden = infoLabel.isHidden
 
         mutableDisplayName.insert(emojis: viewModel.accountViewModel.emojis,
                                   view: displayNameLabel,
@@ -546,20 +590,6 @@ private extension StatusView {
 
         nameButtonAccessibilityAttributedLabel.appendWithSeparator(viewModel.accountName)
         nameButton.accessibilityAttributedLabel = nameButtonAccessibilityAttributedLabel
-
-        nameAccountTimeStackView.axis = isContextParent ? .vertical : .horizontal
-        nameAccountTimeStackView.alignment = isContextParent ? .leading : .fill
-        nameAccountTimeStackView.spacing = isContextParent ? 0 : .compactSpacing
-
-        contextParentTopNameAccountSpacingView.removeFromSuperview()
-        contextParentBottomNameAccountSpacingView.removeFromSuperview()
-
-        if isContextParent {
-            nameAccountTimeStackView.insertArrangedSubview(contextParentTopNameAccountSpacingView, at: 0)
-            nameAccountTimeStackView.addArrangedSubview(contextParentBottomNameAccountSpacingView)
-            contextParentTopNameAccountSpacingView.heightAnchor
-                .constraint(equalTo: contextParentBottomNameAccountSpacingView.heightAnchor).isActive = true
-        }
 
         timeLabel.text = viewModel.time
         timeLabel.accessibilityLabel = viewModel.accessibilityTime
@@ -596,15 +626,7 @@ private extension StatusView {
         interactionsStackView.isHidden = noInteractions
         buttonsDividerView.isHidden = !isContextParent
 
-        actionButtonsMinimumHeight.isActive = !isContextParent
-        contextActionButtonsHeight.isActive = isContextParent
-        for button in actionButtons {
-            button.contentHorizontalAlignment = isContextParent ? .center : .leading
-        }
-
-        setButtonImages(font: isContextParent
-                            ? .preferredFont(forTextStyle: .title3)
-                            : .preferredFont(forTextStyle: .subheadline))
+        updateTextAndActionLayout()
 
         replyButton.setCountTitle(count: viewModel.repliesCount, isContextParent: isContextParent)
         replyButton.isEnabled = isAuthenticated
@@ -639,6 +661,63 @@ private extension StatusView {
         configureUserInteractionEnabledForAccessibility()
 
         accessibilityCustomActions = accessibilityCustomActions(viewModel: viewModel)
+    }
+
+    func updateTextAndActionLayout() {
+        let isContextParent = statusConfiguration.viewModel.configuration.isContextParent
+        let isAccessibilitySize = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        let stacksAuthor = isContextParent || isAccessibilitySize
+        let authorAxis: NSLayoutConstraint.Axis = stacksAuthor ? .vertical : .horizontal
+
+        nameAccountContainerStackView.alignment = isContextParent ? .center : .fill
+        nameAccountTimeStackView.axis = authorAxis
+        nameAccountTimeStackView.alignment = stacksAuthor ? .fill : .firstBaseline
+        nameAccountTimeStackView.spacing = .compactSpacing
+        authorStackView.axis = authorAxis
+        authorStackView.alignment = stacksAuthor ? .fill : .firstBaseline
+        authorStackView.spacing = isContextParent && !isAccessibilitySize ? 0 : .compactSpacing
+        authorTimeSpacer.isHidden = stacksAuthor
+
+        for label in [displayNameLabel, accountLabel, timeLabel] {
+            label.numberOfLines = isAccessibilitySize ? 0 : 1
+            label.lineBreakMode = isAccessibilitySize ? .byWordWrapping : .byTruncatingTail
+        }
+
+        let handleFont = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traitCollection)
+        accountLabel.font = handleFont
+        if !stacksAuthor, let handle = accountLabel.text {
+            // Leave room for a readable handle prefix before a long display name is truncated.
+            let prefix = String(handle.prefix(8))
+            let sample = prefix == handle ? handle : prefix + "…"
+            minimumInlineHandleWidth.constant = ceil((sample as NSString).size(withAttributes: [.font: handleFont]).width)
+            minimumInlineHandleWidth.isActive = true
+        } else {
+            minimumInlineHandleWidth.isActive = false
+        }
+
+        let nameFont = UIFont.preferredFont(forTextStyle: .headline, compatibleWith: traitCollection)
+        displayNameLabel.font = nameFont
+        if let name = displayNameLabel.attributedText {
+            let resizedName = NSMutableAttributedString(attributedString: name)
+            resizedName.resizeAttachments(toLineHeight: nameFont.lineHeight)
+            displayNameLabel.attributedText = resizedName
+        }
+
+        let countFont = UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: traitCollection)
+        let countAttributes = UIConfigurationTextAttributesTransformer { attributes in
+            var attributes = attributes
+            attributes.font = countFont
+            return attributes
+        }
+
+        for button in actionButtons {
+            button.configuration?.titleTextAttributesTransformer = countAttributes
+            button.configuration?.imagePlacement = isAccessibilitySize ? .top : .leading
+        }
+
+        let symbolFont = UIFont.preferredFont(forTextStyle: isContextParent ? .title3 : .subheadline,
+                                              compatibleWith: traitCollection)
+        setButtonImages(font: symbolFont)
     }
 
     func menu(viewModel: StatusViewModel) -> UIMenu {

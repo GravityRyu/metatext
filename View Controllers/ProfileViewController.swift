@@ -7,6 +7,7 @@ import ViewModels
 
 final class ProfileViewController: TableViewController {
     private let viewModel: ProfileViewModel
+    private lazy var accountHeaderView = AccountHeaderView(viewModel: viewModel)
     private var cancellables = Set<AnyCancellable>()
 
     required init(
@@ -25,15 +26,13 @@ final class ProfileViewController: TableViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
 
-        let accountHeaderView = AccountHeaderView(viewModel: viewModel)
-
         viewModel.$accountViewModel
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in
                 guard let self = self else { return }
 
-                accountHeaderView.viewModel = self.viewModel
-                self.sizeTableHeaderFooterViews()
+                self.accountHeaderView.viewModel = self.viewModel
+                self.view.setNeedsLayout()
 
                 if let accountViewModel = $0,
                    accountViewModel.id != self.viewModel.identityContext.identity.account?.id,
@@ -59,6 +58,24 @@ final class ProfileViewController: TableViewController {
         .store(in: &cancellables)
 
         tableView.tableHeaderView = accountHeaderView
+
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: ProfileViewController, _) in
+            controller.view.setNeedsLayout()
+        }
+    }
+
+    override func viewDidLayoutSubviews() {
+        let width = tableView.bounds.width
+        let readableWidth = tableView.readableContentGuide.layoutFrame.width
+        let readableMargin = readableWidth > 0 ? (width - readableWidth) / 2 : 0
+        let tableMargins = tableView.directionalLayoutMargins
+        let minimumMargins = systemMinimumLayoutMargins
+        let horizontalMargin = max(readableMargin, tableMargins.leading, tableMargins.trailing,
+                                   minimumMargins.leading, minimumMargins.trailing)
+
+        // Use the table's column width before measuring content in the header.
+        accountHeaderView.prepareForFitting(width: width, horizontalMargin: horizontalMargin)
+        super.viewDidLayoutSubviews()
     }
 
     override func viewWillAppear(_ animated: Bool) {

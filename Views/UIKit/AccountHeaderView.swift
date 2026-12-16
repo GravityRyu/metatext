@@ -35,6 +35,12 @@ final class AccountHeaderView: UIView {
     let followersButton = UIButton()
     let segmentedControl = UISegmentedControl()
     let unavailableLabel = UILabel()
+    private let accountSpacer = UIView()
+    private let statisticsSpacer = UIView()
+    private let collectionMenuButton = UIButton(type: .system)
+    private var relationshipAlongsideAvatar = [NSLayoutConstraint]()
+    private var relationshipBelowAvatar = [NSLayoutConstraint]()
+    private var relationshipClearance: NSLayoutConstraint?
 
     var viewModel: ProfileViewModel {
         didSet {
@@ -84,12 +90,14 @@ final class AccountHeaderView: UIView {
                     unavailableLabel.isHidden = !relationship.blockedBy
                 } else {
                     relationshipButtonsStackView.isHidden = true
+                    followsYouLabel.isHidden = true
+                    mutedLabel.isHidden = true
+                    blockedLabel.isHidden = true
                     unavailableLabel.isHidden = true
                 }
 
-                if accountViewModel.displayName.isEmpty {
-                    displayNameLabel.isHidden = true
-                } else {
+                displayNameLabel.isHidden = accountViewModel.displayName.isEmpty
+                if !displayNameLabel.isHidden {
                     let mutableDisplayName = NSMutableAttributedString(string: accountViewModel.displayName)
 
                     mutableDisplayName.insert(emojis: accountViewModel.emojis,
@@ -170,7 +178,7 @@ final class AccountHeaderView: UIView {
 
                 fieldsStackView.isHidden = accountViewModel.fields.isEmpty && accountViewModel.identityProofs.isEmpty
 
-                let noteFont = UIFont.preferredFont(forTextStyle: .callout)
+                let noteFont = UIFont.preferredFont(forTextStyle: .callout, compatibleWith: traitCollection)
                 let mutableNote = NSMutableAttributedString(attributedString: accountViewModel.note)
                 let noteRange = NSRange(location: 0, length: mutableNote.length)
                 mutableNote.removeAttribute(.font, range: noteRange)
@@ -185,12 +193,7 @@ final class AccountHeaderView: UIView {
                 noteTextView.attributedText = mutableNote
                 noteTextView.isHidden = false
 
-                followingButton.setAttributedLocalizedTitle(
-                    localizationKey: "account.following-count-%ld",
-                    count: accountViewModel.followingCount)
-                followersButton.setAttributedLocalizedTitle(
-                    localizationKey: "account.followers-count-%ld",
-                    count: accountViewModel.followersCount)
+                applyFollowCounts(accountViewModel: accountViewModel)
                 followStackView.isHidden = false
             } else {
                 noteTextView.isHidden = true
@@ -206,6 +209,10 @@ final class AccountHeaderView: UIView {
         super.init(frame: .init(origin: .zero, size: .init(width: 300, height: 300)))
 
         initialSetup()
+
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: AccountHeaderView, _) in
+            view.updateFonts()
+        }
     }
 
     @available(*, unavailable)
@@ -220,10 +227,72 @@ final class AccountHeaderView: UIView {
             button.configuration?.baseForegroundColor = tintColor
         }
     }
+
+    func prepareForFitting(width: CGFloat, horizontalMargin: CGFloat) {
+        let sideMargin = max(Self.minimumSideMargin, horizontalMargin)
+        let contentWidth = width - sideMargin * 2
+        guard contentWidth > 0 else { return }
+
+        if directionalLayoutMargins.leading != sideMargin {
+            directionalLayoutMargins = .init(top: 0, leading: sideMargin, bottom: 0, trailing: sideMargin)
+        }
+
+        let accessibilityLayout = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        let accountItems = [accountLabel, followsYouLabel, mutedLabel, blockedLabel] as [UIView]
+        let visibleAccountItems = (accountItems + [lockedImageView]).filter { !$0.isHidden }
+        let accountWidth = visibleAccountItems.reduce(CGFloat.zero) { width, item in
+            width + item.intrinsicContentSize.width + .compactSpacing
+        }
+        let stackAccount = accessibilityLayout || accountWidth > contentWidth
+        accountStackView.axis = stackAccount ? .vertical : .horizontal
+        accountStackView.alignment = stackAccount ? .leading : .center
+        accountSpacer.isHidden = stackAccount
+
+        let statisticsWidth = statusCountLabel.intrinsicContentSize.width + joinedLabel.intrinsicContentSize.width
+            + statusCountJoinedSeparatorLabel.intrinsicContentSize.width + .compactSpacing * 3
+        let stackStatistics = accessibilityLayout || statisticsWidth > contentWidth
+        statusCountJoinedStackView.alignment = stackStatistics ? .fill : .firstBaseline
+        statusCountJoinedStackView.axis = stackStatistics ? .vertical : .horizontal
+        statusCountJoinedSeparatorLabel.isHidden = stackStatistics
+        statisticsSpacer.isHidden = stackStatistics
+
+        let countWidth = max(followingButton.intrinsicContentSize.width, followersButton.intrinsicContentSize.width)
+        followStackView.axis = accessibilityLayout || countWidth * 2 > contentWidth ? .vertical : .horizontal
+
+        let stackFields = accessibilityLayout || contentWidth < 300
+        for case let field as AccountFieldView in fieldsStackView.arrangedSubviews {
+            field.setStackedLayout(stackFields)
+        }
+
+        let placeActionsBelowAvatar = stackFields && !relationshipButtonsStackView.isHidden
+        relationshipClearance?.isActive = !relationshipButtonsStackView.isHidden
+        if placeActionsBelowAvatar != relationshipBelowAvatar.contains(where: \.isActive) {
+            NSLayoutConstraint.deactivate(placeActionsBelowAvatar ? relationshipAlongsideAvatar : relationshipBelowAvatar)
+            NSLayoutConstraint.activate(placeActionsBelowAvatar ? relationshipBelowAvatar : relationshipAlongsideAvatar)
+        }
+
+        let statusWord = viewModel.identityContext.appPreferences.statusWord
+        let segmentFont = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traitCollection)
+        let segmentWidths: [CGFloat] = ProfileCollection.allCases.map { collection in
+            let title = collection.title(statusWord: statusWord) as NSString
+            let titleWidth = ceil(title.size(withAttributes: [.font: segmentFont]).width)
+
+            return max(.minimumButtonDimension, titleWidth + .defaultSpacing * 2)
+        }
+        let minimumEqualWidth = (segmentWidths.max() ?? 0) * CGFloat(segmentWidths.count)
+        let showCollectionMenu = accessibilityLayout || segmentWidths.reduce(0, +) > contentWidth
+        let useContentWidths = !showCollectionMenu && minimumEqualWidth > contentWidth
+        if segmentedControl.apportionsSegmentWidthsByContent != useContentWidths {
+            segmentedControl.apportionsSegmentWidthsByContent = useContentWidths
+        }
+        segmentedControl.isHidden = showCollectionMenu
+        collectionMenuButton.isHidden = !showCollectionMenu
+    }
 }
 
 private extension AccountHeaderView {
     static let avatarDimension = CGFloat.avatarDimension * 2
+    static let minimumSideMargin = CGFloat.defaultSpacing * 2
     static let missingHeaderImageSize = CGSize(width: 1, height: 1)
     static let joinedDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -233,9 +302,81 @@ private extension AccountHeaderView {
         return formatter
     }()
 
+    func applyFollowCounts(accountViewModel: AccountViewModel) {
+        followingButton.setAttributedLocalizedTitle(
+            localizationKey: "account.following-count-%ld",
+            count: accountViewModel.followingCount)
+        followersButton.setAttributedLocalizedTitle(
+            localizationKey: "account.followers-count-%ld",
+            count: accountViewModel.followersCount)
+    }
+
+    func updateFonts() {
+        let nameFont = UIFont.preferredFont(forTextStyle: .headline, compatibleWith: traitCollection)
+        displayNameLabel.font = nameFont
+        if let name = displayNameLabel.attributedText?.mutableCopy() as? NSMutableAttributedString {
+            name.resizeAttachments(toLineHeight: nameFont.lineHeight)
+            displayNameLabel.attributedText = name
+        }
+
+        if let note = noteTextView.attributedText?.mutableCopy() as? NSMutableAttributedString {
+            let noteFont = UIFont.preferredFont(forTextStyle: .callout, compatibleWith: traitCollection)
+            note.addAttribute(.font, value: noteFont, range: NSRange(location: 0, length: note.length))
+            note.resizeAttachments(toLineHeight: noteFont.lineHeight)
+            noteTextView.attributedText = note
+        }
+
+        if let accountViewModel = viewModel.accountViewModel {
+            applyFollowCounts(accountViewModel: accountViewModel)
+        }
+    }
+
+    func configureCollectionControls() {
+        let statusWord = viewModel.identityContext.appPreferences.statusWord
+        let collections = ProfileCollection.allCases
+
+        for (index, collection) in collections.enumerated() {
+            segmentedControl.insertSegment(
+                action: UIAction(title: collection.title(statusWord: statusWord)) { [weak self] _ in
+                    self?.selectCollection(collection)
+                },
+                at: index,
+                animated: false)
+        }
+
+        collectionMenuButton.configuration = .bordered()
+        collectionMenuButton.configuration?.titleLineBreakMode = .byWordWrapping
+        collectionMenuButton.titleLabel?.adjustsFontForContentSizeCategory = true
+        collectionMenuButton.showsMenuAsPrimaryAction = true
+        collectionMenuButton.isHidden = true
+        updateCollectionSelection()
+    }
+
+    func selectCollection(_ collection: ProfileCollection) {
+        viewModel.collection = collection
+        updateCollectionSelection()
+        viewModel.request(maxId: nil, minId: nil, search: nil)
+    }
+
+    func updateCollectionSelection() {
+        let statusWord = viewModel.identityContext.appPreferences.statusWord
+        let selectedCollection = viewModel.collection
+        segmentedControl.selectedSegmentIndex = ProfileCollection.allCases.firstIndex(of: selectedCollection) ?? 0
+        collectionMenuButton.configuration?.title = selectedCollection.title(statusWord: statusWord)
+        collectionMenuButton.menu = UIMenu(options: .singleSelection, children: ProfileCollection.allCases.map { collection in
+            UIAction(title: collection.title(statusWord: statusWord),
+                     state: collection == selectedCollection ? .on : .off) { [weak self] _ in
+                self?.selectCollection(collection)
+            }
+        })
+    }
+
     // swiftlint:disable:next function_body_length
     func initialSetup() {
         let baseStackView = UIStackView()
+        let sideMargin = Self.minimumSideMargin
+        insetsLayoutMarginsFromSafeArea = false
+        directionalLayoutMargins = .init(top: 0, leading: sideMargin, bottom: 0, trailing: sideMargin)
 
         addSubview(headerImageBackgroundView)
         headerImageBackgroundView.translatesAutoresizingMaskIntoConstraints = false
@@ -356,6 +497,7 @@ private extension AccountHeaderView {
 
         baseStackView.addArrangedSubview(displayNameLabel)
         displayNameLabel.numberOfLines = 0
+        displayNameLabel.lineBreakMode = .byWordWrapping
         displayNameLabel.font = .preferredFont(forTextStyle: .headline)
         displayNameLabel.adjustsFontForContentSizeCategory = true
 
@@ -363,20 +505,23 @@ private extension AccountHeaderView {
         accountStackView.spacing = .compactSpacing
         accountStackView.isAccessibilityElement = true
 
-        accountStackView.addArrangedSubview(accountLabel)
+        let accountIdentityStackView = UIStackView(arrangedSubviews: [accountLabel, lockedImageView])
+        accountIdentityStackView.alignment = .firstBaseline
+        accountIdentityStackView.spacing = .compactSpacing
+        accountStackView.addArrangedSubview(accountIdentityStackView)
         accountLabel.numberOfLines = 0
+        accountLabel.lineBreakMode = .byCharWrapping
         accountLabel.font = .preferredFont(forTextStyle: .subheadline)
         accountLabel.adjustsFontForContentSizeCategory = true
         accountLabel.textColor = .secondaryLabel
-        accountLabel.setContentHuggingPriority(.required, for: .horizontal)
-        accountLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
 
-        accountStackView.addArrangedSubview(lockedImageView)
         lockedImageView.image = UIImage(
             systemName: "lock.fill",
             withConfiguration: UIImage.SymbolConfiguration(scale: .small))
         lockedImageView.tintColor = .secondaryLabel
         lockedImageView.contentMode = .scaleAspectFit
+        lockedImageView.setContentHuggingPriority(.required, for: .horizontal)
+        lockedImageView.setContentCompressionResistancePriority(.required, for: .horizontal)
 
         accountStackView.addArrangedSubview(followsYouLabel)
         followsYouLabel.text = NSLocalizedString("account.follows-you", comment: "")
@@ -390,35 +535,39 @@ private extension AccountHeaderView {
         blockedLabel.text = NSLocalizedString("account.blocked", comment: "")
         blockedLabel.isHidden = true
 
-        accountStackView.addArrangedSubview(UIView())
+        for label in [followsYouLabel, mutedLabel, blockedLabel] {
+            label.numberOfLines = 0
+            label.lineBreakMode = .byWordWrapping
+            label.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
+        }
+        accountStackView.addArrangedSubview(accountSpacer)
 
         baseStackView.addArrangedSubview(statusCountJoinedStackView)
         statusCountJoinedStackView.spacing = .compactSpacing
+        statusCountJoinedStackView.alignment = .firstBaseline
 
         statusCountJoinedStackView.addArrangedSubview(statusCountLabel)
+        statusCountLabel.numberOfLines = 0
         statusCountLabel.font = .preferredFont(forTextStyle: .footnote)
         statusCountLabel.adjustsFontForContentSizeCategory = true
-        statusCountLabel.textColor = .tertiaryLabel
-        statusCountLabel.setContentHuggingPriority(.required, for: .horizontal)
-        statusCountLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        statusCountLabel.textColor = .secondaryLabel
 
         statusCountJoinedStackView.addArrangedSubview(statusCountJoinedSeparatorLabel)
         statusCountJoinedSeparatorLabel.font = .preferredFont(forTextStyle: .footnote)
         statusCountJoinedSeparatorLabel.adjustsFontForContentSizeCategory = true
-        statusCountJoinedSeparatorLabel.textColor = .tertiaryLabel
+        statusCountJoinedSeparatorLabel.textColor = .secondaryLabel
         statusCountJoinedSeparatorLabel.setContentHuggingPriority(.required, for: .horizontal)
         statusCountJoinedSeparatorLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
         statusCountJoinedSeparatorLabel.text = "•"
         statusCountJoinedSeparatorLabel.isAccessibilityElement = false
 
         statusCountJoinedStackView.addArrangedSubview(joinedLabel)
+        joinedLabel.numberOfLines = 0
         joinedLabel.font = .preferredFont(forTextStyle: .footnote)
         joinedLabel.adjustsFontForContentSizeCategory = true
-        joinedLabel.textColor = .tertiaryLabel
-        joinedLabel.setContentHuggingPriority(.required, for: .horizontal)
-        joinedLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        joinedLabel.textColor = .secondaryLabel
 
-        statusCountJoinedStackView.addArrangedSubview(UIView())
+        statusCountJoinedStackView.addArrangedSubview(statisticsSpacer)
 
         baseStackView.addArrangedSubview(fieldsStackView)
         fieldsStackView.axis = .vertical
@@ -431,6 +580,7 @@ private extension AccountHeaderView {
         fieldsStackView.isHidden = true
 
         baseStackView.addArrangedSubview(noteTextView)
+        noteTextView.textContainer.lineBreakMode = .byWordWrapping
         noteTextView.onLinkSelected = { [weak self] url in
             self?.viewModel.accountViewModel?.urlSelected(url)
         }
@@ -448,21 +598,21 @@ private extension AccountHeaderView {
             for: .touchUpInside)
         followStackView.addArrangedSubview(followersButton)
 
-        let statusWord = viewModel.identityContext.appPreferences.statusWord
+        configureCollectionControls()
+        baseStackView.addArrangedSubview(segmentedControl)
+        baseStackView.addArrangedSubview(collectionMenuButton)
 
-        for (index, collection) in ProfileCollection.allCases.enumerated() {
-            segmentedControl.insertSegment(
-                action: UIAction(title: collection.title(statusWord: statusWord)) { [weak self] _ in
-                    self?.viewModel.collection = collection
-                    self?.viewModel.request(maxId: nil, minId: nil, search: nil)
-                },
-                at: index,
-                animated: false)
+        for control in [followingButton, followersButton, segmentedControl, collectionMenuButton] as [UIControl] {
+            let minimumHeight = control.heightAnchor.constraint(greaterThanOrEqualToConstant: .minimumButtonDimension)
+            minimumHeight.priority = .justBelowMax
+            minimumHeight.isActive = true
         }
 
-        segmentedControl.selectedSegmentIndex = 0
-
-        baseStackView.addArrangedSubview(segmentedControl)
+        for button in [followingButton, followersButton] {
+            button.titleLabel?.numberOfLines = 0
+            button.titleLabel?.lineBreakMode = .byWordWrapping
+            button.titleLabel?.textAlignment = .center
+        }
 
         baseStackView.addArrangedSubview(unavailableLabel)
         unavailableLabel.adjustsFontForContentSizeCategory = true
@@ -476,8 +626,6 @@ private extension AccountHeaderView {
             equalTo: headerImageView.widthAnchor,
             multiplier: 1 / 3)
 
-        headerImageAspectRatioConstraint.priority = .justBelowMax
-
         let preferredBaseTop = baseStackView.topAnchor.constraint(
             equalTo: avatarBackgroundView.bottomAnchor,
             constant: .defaultSpacing)
@@ -489,6 +637,28 @@ private extension AccountHeaderView {
             width.priority = .defaultHigh
             width.isActive = true
         }
+
+        relationshipAlongsideAvatar = [
+            relationshipButtonsStackView.leadingAnchor.constraint(
+                equalTo: avatarBackgroundView.trailingAnchor,
+                constant: .compactSpacing),
+            relationshipButtonsStackView.topAnchor.constraint(
+                equalTo: headerImageView.bottomAnchor,
+                constant: .defaultSpacing)
+        ]
+        relationshipBelowAvatar = [
+            relationshipButtonsStackView.leadingAnchor.constraint(equalTo: layoutMarginsGuide.leadingAnchor),
+            relationshipButtonsStackView.topAnchor.constraint(
+                equalTo: avatarBackgroundView.bottomAnchor,
+                constant: .defaultSpacing)
+        ]
+        NSLayoutConstraint.activate(relationshipAlongsideAvatar)
+
+        let baseBottom = baseStackView.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -.defaultSpacing)
+        baseBottom.priority = .justBelowMax
+        relationshipClearance = baseStackView.topAnchor.constraint(
+            greaterThanOrEqualTo: relationshipButtonsStackView.bottomAnchor,
+            constant: .compactSpacing)
 
         NSLayoutConstraint.activate([
             headerImageAspectRatioConstraint,
@@ -505,7 +675,7 @@ private extension AccountHeaderView {
             headerButton.trailingAnchor.constraint(equalTo: headerImageView.trailingAnchor),
             avatarBackgroundView.heightAnchor.constraint(equalToConstant: avatarBackgroundViewDimension),
             avatarBackgroundView.widthAnchor.constraint(equalToConstant: avatarBackgroundViewDimension),
-            avatarBackgroundView.leadingAnchor.constraint(equalTo: readableContentGuide.leadingAnchor),
+            avatarBackgroundView.leadingAnchor.constraint(equalTo: layoutMarginsGuide.leadingAnchor),
             avatarBackgroundView.centerYAnchor.constraint(equalTo: headerImageView.bottomAnchor),
             avatarImageView.heightAnchor.constraint(equalToConstant: Self.avatarDimension),
             avatarImageView.widthAnchor.constraint(equalToConstant: Self.avatarDimension),
@@ -515,20 +685,13 @@ private extension AccountHeaderView {
             avatarButton.topAnchor.constraint(equalTo: avatarImageView.topAnchor),
             avatarButton.bottomAnchor.constraint(equalTo: avatarImageView.bottomAnchor),
             avatarButton.trailingAnchor.constraint(equalTo: avatarImageView.trailingAnchor),
-            relationshipButtonsStackView.leadingAnchor.constraint(equalTo: avatarBackgroundView.trailingAnchor),
-            relationshipButtonsStackView.topAnchor.constraint(
-                equalTo: headerImageView.bottomAnchor,
-                constant: .defaultSpacing),
-            relationshipButtonsStackView.trailingAnchor.constraint(equalTo: readableContentGuide.trailingAnchor),
+            relationshipButtonsStackView.trailingAnchor.constraint(equalTo: layoutMarginsGuide.trailingAnchor),
             baseStackView.topAnchor.constraint(
                 greaterThanOrEqualTo: avatarBackgroundView.bottomAnchor,
                 constant: .defaultSpacing),
-            baseStackView.topAnchor.constraint(
-                greaterThanOrEqualTo: relationshipButtonsStackView.bottomAnchor,
-                constant: .compactSpacing),
-            baseStackView.leadingAnchor.constraint(equalTo: readableContentGuide.leadingAnchor),
-            baseStackView.trailingAnchor.constraint(equalTo: readableContentGuide.trailingAnchor),
-            baseStackView.bottomAnchor.constraint(equalTo: readableContentGuide.bottomAnchor)
+            baseStackView.leadingAnchor.constraint(equalTo: layoutMarginsGuide.leadingAnchor),
+            baseStackView.trailingAnchor.constraint(equalTo: layoutMarginsGuide.trailingAnchor),
+            baseBottom
         ])
     }
 }

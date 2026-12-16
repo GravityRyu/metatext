@@ -7,7 +7,7 @@ import ViewModels
 final class MainNavigationViewController: UITabBarController {
     private let viewModel: NavigationViewModel
     private let rootViewModel: RootViewModel
-    private let newStatusButton = UIButton(configuration: .glass())
+    private let composeButtons = NSHashTable<UIBarButtonItem>.weakObjects()
     private var cancellables = Set<AnyCancellable>()
 
     init(viewModel: NavigationViewModel, rootViewModel: RootViewModel) {
@@ -26,7 +26,15 @@ final class MainNavigationViewController: UITabBarController {
         super.viewDidLoad()
 
         delegate = self
-        setupNewStatusButton()
+
+        viewModel.identityContext.$appPreferences.map(\.statusWord)
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] statusWord in
+                let label = Self.composeAccessibilityLabel(for: statusWord)
+                self?.composeButtons.allObjects.forEach { $0.accessibilityLabel = label }
+            }
+            .store(in: &cancellables)
 
         viewModel.$presentedNewStatusViewModel.sink { [weak self] in
             if let newStatusViewModel = $0 {
@@ -79,6 +87,14 @@ extension MainNavigationViewController: UITabBarControllerDelegate {
         }
 
         return true
+    }
+}
+
+extension MainNavigationViewController: UINavigationControllerDelegate {
+    func navigationController(_ navigationController: UINavigationController,
+                              willShow viewController: UIViewController,
+                              animated: Bool) {
+        installComposeButton(on: viewController.navigationItem)
     }
 }
 
@@ -137,52 +153,45 @@ private extension MainNavigationViewController {
 
         let secondaryNavigationButton = SecondaryNavigationButton(viewModel: viewModel, rootViewModel: rootViewModel)
 
-        for controller in controllers {
+        viewControllers = controllers.map { controller in
             controller.navigationItem.leftBarButtonItem = secondaryNavigationButton
+            let navigationController = UINavigationController(rootViewController: controller)
+
+            if showsAuthenticatedTabs {
+                installComposeButton(on: controller.navigationItem)
+                navigationController.delegate = self
+            }
+
+            return navigationController
         }
 
-        viewControllers = controllers.map(UINavigationController.init(rootViewController:))
         isTabBarHidden = !showsAuthenticatedTabs
-        newStatusButton.isHidden = !showsAuthenticatedTabs
     }
 
-    func setupNewStatusButton() {
-        newStatusButton.configuration?.cornerStyle = .capsule
-        newStatusButton.configuration?.image = UIImage(systemName: "pencil")
-        newStatusButton.configuration?.preferredSymbolConfigurationForImage =
-            UIImage.SymbolConfiguration(pointSize: .newStatusButtonDimension / 2)
-        newStatusButton.addAction(UIAction { [weak self] _ in
-            guard let self = self else { return }
+    func installComposeButton(on navigationItem: UINavigationItem) {
+        guard navigationItem.pinnedTrailingGroup == nil else { return }
 
-            self.viewModel.presentedNewStatusViewModel =
-                self.rootViewModel.newStatusViewModel(identityContext: self.viewModel.identityContext)
-        }, for: .primaryActionTriggered)
+        let button = UIBarButtonItem(
+            systemItem: .compose,
+            primaryAction: UIAction { [weak self] _ in
+                guard let self = self else { return }
 
-        view.addSubview(newStatusButton)
-        newStatusButton.translatesAutoresizingMaskIntoConstraints = false
+                self.viewModel.presentedNewStatusViewModel =
+                    self.rootViewModel.newStatusViewModel(identityContext: self.viewModel.identityContext)
+            })
 
-        viewModel.identityContext.$appPreferences.map(\.statusWord).removeDuplicates().sink { [weak self] in
-            switch $0 {
-            case .toot:
-                self?.newStatusButton.accessibilityLabel =
-                    NSLocalizedString("compose-button.accessibility-label.toot", comment: "")
-            case .post:
-                self?.newStatusButton.accessibilityLabel =
-                    NSLocalizedString("compose-button.accessibility-label.post", comment: "")
-            }
+        button.accessibilityLabel = Self.composeAccessibilityLabel(for: viewModel.identityContext.appPreferences.statusWord)
+        navigationItem.pinnedTrailingGroup = UIBarButtonItemGroup(barButtonItems: [button], representativeItem: nil)
+        composeButtons.add(button)
+    }
+
+    static func composeAccessibilityLabel(for statusWord: AppPreferences.StatusWord) -> String {
+        switch statusWord {
+        case .toot:
+            return NSLocalizedString("compose-button.accessibility-label.toot", comment: "")
+        case .post:
+            return NSLocalizedString("compose-button.accessibility-label.post", comment: "")
         }
-        .store(in: &cancellables)
-
-        NSLayoutConstraint.activate([
-            newStatusButton.widthAnchor.constraint(equalToConstant: .newStatusButtonDimension),
-            newStatusButton.heightAnchor.constraint(equalTo: newStatusButton.widthAnchor),
-            newStatusButton.trailingAnchor.constraint(
-                equalTo: contentLayoutGuide.trailingAnchor,
-                constant: -.defaultSpacing * 2),
-            newStatusButton.bottomAnchor.constraint(
-                equalTo: contentLayoutGuide.bottomAnchor,
-                constant: -.defaultSpacing * 2)
-        ])
     }
 
     func presentSecondaryNavigation() {

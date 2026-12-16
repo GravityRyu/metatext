@@ -44,17 +44,11 @@ final class AttachmentsView: UIView {
                 }
             }
 
-            let newAspectRatio: CGFloat
-
-            if viewModel.attachmentViewModels.count == 1,
-               let aspectRatio = viewModel.attachmentViewModels.first?.attachment.aspectRatio {
-                newAspectRatio = max(CGFloat(aspectRatio), 16 / 9)
-            } else {
-                newAspectRatio = 16 / 9
-            }
+            let attachments = viewModel.attachmentViewModels.map(\.attachment)
 
             aspectRatioConstraint?.isActive = false
-            aspectRatioConstraint = widthAnchor.constraint(equalTo: heightAnchor, multiplier: newAspectRatio)
+            aspectRatioConstraint = widthAnchor.constraint(
+                equalTo: heightAnchor, multiplier: Self.galleryAspectRatio(attachments: attachments))
             aspectRatioConstraint?.priority = .justBelowMax
             aspectRatioConstraint?.isActive = true
 
@@ -116,15 +110,7 @@ extension AttachmentsView {
                                 identityContext: IdentityContext,
                                 status: Status,
                                 configuration: CollectionItem.StatusConfiguration) -> CGFloat {
-        let height: CGFloat
-        if status.displayStatus.mediaAttachments.count == 1,
-           let aspectRatio = status.mediaAttachments.first?.aspectRatio {
-            height = width / max(CGFloat(aspectRatio), 16 / 9)
-        } else {
-            height = width / (16 / 9)
-        }
-
-        return height
+        width / galleryAspectRatio(attachments: status.displayStatus.mediaAttachments)
     }
     var shouldAutoplay: Bool {
         guard !isHidden, let viewModel = viewModel, viewModel.shouldShowAttachments else { return false }
@@ -146,6 +132,15 @@ extension AttachmentsView {
 }
 
 private extension AttachmentsView {
+    static func galleryAspectRatio(attachments: [Attachment]) -> CGFloat {
+        let defaultAspectRatio: CGFloat = 16 / 9
+        guard attachments.count == 1,
+              let aspectRatio = attachments.first?.aspectRatio,
+              aspectRatio.isFinite else { return defaultAspectRatio }
+
+        return max(CGFloat(aspectRatio), defaultAspectRatio)
+    }
+
     // swiftlint:disable:next function_body_length
     func initialSetup() {
         backgroundColor = .clear
@@ -188,6 +183,8 @@ private extension AttachmentsView {
         curtainButton.translatesAutoresizingMaskIntoConstraints = false
         curtainButton.titleLabel?.font = .preferredFont(forTextStyle: .headline)
         curtainButton.titleLabel?.adjustsFontForContentSizeCategory = true
+        curtainButton.titleLabel?.numberOfLines = 0
+        curtainButton.titleLabel?.textAlignment = .center
 
         NSLayoutConstraint.activate([
             containerStackView.leadingAnchor.constraint(equalTo: leadingAnchor),

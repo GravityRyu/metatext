@@ -37,7 +37,6 @@ final class ExploreViewController: UICollectionViewController {
 
         collectionView.dataSource = dataSource
         collectionView.backgroundColor = .systemBackground
-        collectionView.contentInset.bottom = Self.bottomInset
         collectionView.isAccessibilityElement = false
         collectionView.shouldGroupAccessibilityChildren = true
         clearsSelectionOnViewWillAppear = true
@@ -53,7 +52,6 @@ final class ExploreViewController: UICollectionViewController {
         let searchResultsController = TableViewController(
             viewModel: viewModel.searchViewModel,
             rootViewModel: rootViewModel,
-            insetBottom: false,
             parentNavigationController: navigationController)
 
         let searchController = UISearchController(searchResultsController: searchResultsController)
@@ -120,7 +118,7 @@ extension ExploreViewController: UISearchResultsUpdating {
         if let scope = SearchScope(rawValue: searchController.searchBar.selectedScopeButtonIndex) {
             if scope != viewModel.searchViewModel.scope,
                let scrollView = searchController.searchResultsController?.view as? UIScrollView {
-                scrollView.setContentOffset(.init(x: 0, y: -scrollView.safeAreaInsets.top), animated: false)
+                scrollView.scrollToTop(animated: false)
             }
 
             viewModel.searchViewModel.scope = scope
@@ -174,8 +172,6 @@ extension ExploreViewController: NavigationHandling {
 }
 
 private extension ExploreViewController {
-    static let bottomInset: CGFloat = .newStatusButtonDimension + .defaultSpacing * 4
-
     static func layout() -> UICollectionViewLayout {
         var listConfiguration = UICollectionLayoutListConfiguration(appearance: .plain)
 

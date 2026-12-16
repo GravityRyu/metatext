@@ -112,6 +112,10 @@ private extension AttachmentView {
         imageView.clipsToBounds = true
         imageView.autoPlayAnimatedImage = false
         imageView.tag = viewModel.tag
+        imageView.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        imageView.setContentHuggingPriority(.defaultLow, for: .vertical)
+        imageView.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        imageView.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
 
         let blurEffect = UIBlurEffect(style: .systemUltraThinMaterial)
         let playView = UIVisualEffectView(effect: blurEffect)
