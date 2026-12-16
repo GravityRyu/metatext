@@ -5,7 +5,7 @@ import UIKit
 import ViewModels
 
 final class TimelinesViewController: UIPageViewController {
-    private let segmentedControl = TimelineSegmentedControl()
+    private let segmentedControl = NavigationSegmentedControl()
     private let announcementsButton = UIBarButtonItem()
     private let timelineViewControllers: [TableViewController]
     private let viewModel: NavigationViewModel
@@ -22,8 +22,7 @@ final class TimelinesViewController: UIPageViewController {
             timelineViewControllers.append(
                 TableViewController(
                     viewModel: viewModel.viewModel(timeline: timeline),
-                    rootViewModel: rootViewModel,
-                    showsStatusCards: true))
+                    rootViewModel: rootViewModel))
             segmentedControl.insertSegment(withTitle: timeline.title, at: index, animated: false)
         }
 
@@ -106,7 +105,7 @@ final class TimelinesViewController: UIPageViewController {
     }
 }
 
-private final class TimelineSegmentedControl: UISegmentedControl {
+final class NavigationSegmentedControl: UISegmentedControl {
     override var intrinsicContentSize: CGSize {
         addingSegmentPadding(to: super.intrinsicContentSize)
     }

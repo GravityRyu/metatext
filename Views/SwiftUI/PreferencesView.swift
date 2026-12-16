@@ -18,145 +18,194 @@ struct PreferencesView: View {
 
     var body: some View {
         Form {
-            Section(header: Text(viewModel.identityContext.identity.handle)) {
-                if viewModel.identityContext.identity.authenticated
-                    && !viewModel.identityContext.identity.pending {
-                    NavigationLink("preferences.filters",
-                                   destination: FiltersView(
-                                    viewModel: .init(identityContext: viewModel.identityContext)))
-                    if viewModel.shouldShowNotificationTypePreferences {
-                        NavigationLink("preferences.notification-types",
-                                       destination: NotificationTypesPreferencesView(
-                                        viewModel: .init(identityContext: viewModel.identityContext)))
-                    }
-                    Button("preferences.muted-users") {
-                        rootViewModel.navigationViewModel?.navigateToMutedUsers()
-                    }
-                    .foregroundColor(.primary)
-                    Button("preferences.blocked-users") {
-                        rootViewModel.navigationViewModel?.navigateToBlockedUsers()
-                    }
-                    .foregroundColor(.primary)
-                    NavigationLink("preferences.blocked-domains",
-                                   destination: DomainBlocksView(viewModel: viewModel.domainBlocksViewModel()))
-                    Toggle("preferences.use-preferences-from-server",
-                           isOn: $viewModel.preferences.useServerPostingReadingPreferences)
-                    Group {
-                        Picker("preferences.posting-default-visiblility",
-                               selection: $viewModel.preferences.postingDefaultVisibility) {
-                            Text("status.visibility.public").tag(Status.Visibility.public)
-                            Text("status.visibility.unlisted").tag(Status.Visibility.unlisted)
-                            Text("status.visibility.private").tag(Status.Visibility.private)
-                        }
-                        Toggle("preferences.posting-default-sensitive",
-                               isOn: $viewModel.preferences.postingDefaultSensitive)
-                    }
-                    .disabled(viewModel.preferences.useServerPostingReadingPreferences)
-                }
-                Group {
-                    Picker("preferences.reading-expand-media",
-                           selection: $viewModel.preferences.readingExpandMedia) {
-                        Text("preferences.expand-media.default").tag(Preferences.ExpandMedia.default)
-                        Text("preferences.expand-media.show-all").tag(Preferences.ExpandMedia.showAll)
-                        Text("preferences.expand-media.hide-all").tag(Preferences.ExpandMedia.hideAll)
-                    }
-                    Toggle("preferences.reading-expand-spoilers",
-                           isOn: $viewModel.preferences.readingExpandSpoilers)
-                }
-                .disabled(viewModel.preferences.useServerPostingReadingPreferences
-                            && viewModel.identityContext.identity.authenticated)
+            if hasAuthenticatedAccount {
+                accountControls
+                postingControls
             }
-            Section(header: Text("preferences.app")) {
-                Group {
-                    if UIApplication.shared.supportsAlternateIcons {
-                        NavigationLink(destination: AppIconPreferencesView(viewModel: viewModel)) {
-                            HStack {
-                                Text("preferences.app-icon")
-                                Spacer()
-                                if let appIcon = AppIcon.current {
-                                    if let image = appIcon.image {
-                                        image
-                                            .resizable()
-                                            .frame(
-                                                width: UIFont.preferredFont(forTextStyle: .body).lineHeight,
-                                                height: UIFont.preferredFont(forTextStyle: .body).lineHeight)
-                                            .cornerRadius(.defaultCornerRadius / 2)
-                                    }
-                                    Text(appIcon.nameLocalizedStringKey)
-                                        .foregroundColor(.secondary)
-                                }
-                            }
-                        }
-                    }
-                    Picker("preferences.app.color-scheme", selection: $identityContext.appPreferences.colorScheme) {
-                        ForEach(AppPreferences.ColorScheme.allCases) { option in
-                            Text(option.localizedStringKey).tag(option)
-                        }
-                    }
-                    if viewModel.supportsRemotePushNotifications {
-                        NavigationLink("preferences.notifications",
-                                       destination: NotificationPreferencesView(viewModel: viewModel))
-                    }
-                    Picker("preferences.status-word",
-                           selection: $identityContext.appPreferences.statusWord) {
-                        ForEach(AppPreferences.StatusWord.allCases) { option in
-                            Text(option.localizedStringKey).tag(option)
-                        }
-                    }
-                    Toggle("preferences.show-reblog-and-favorite-counts",
-                           isOn: $identityContext.appPreferences.showReblogAndFavoriteCounts)
-                    Toggle("preferences.require-double-tap-to-reblog",
-                           isOn: $identityContext.appPreferences.requireDoubleTapToReblog)
-                    Toggle("preferences.require-double-tap-to-favorite",
-                           isOn: $identityContext.appPreferences.requireDoubleTapToFavorite)
-                    Toggle("preferences.links.open-in-default-browser",
-                           isOn: $identityContext.appPreferences.openLinksInDefaultBrowser)
-                    if !identityContext.appPreferences.openLinksInDefaultBrowser {
-                        Toggle("preferences.links.use-universal-links",
-                               isOn: $identityContext.appPreferences.useUniversalLinks)
-                    }
-                }
-                Group {
-                    Picker("preferences.media.autoplay.gifs",
-                           selection: $identityContext.appPreferences.autoplayGIFs) {
-                        ForEach(AppPreferences.Autoplay.allCases) { option in
-                            Text(option.localizedStringKey).tag(option)
-                        }
-                    }
-                    Picker("preferences.media.autoplay.videos",
-                           selection: $identityContext.appPreferences.autoplayVideos) {
-                        ForEach(AppPreferences.Autoplay.allCases) { option in
-                            Text(option.localizedStringKey).tag(option)
-                        }
-                    }
-                    Picker("preferences.media.avatars.animate",
-                           selection: $identityContext.appPreferences.animateAvatars) {
-                        ForEach(AppPreferences.AnimateAvatars.allCases) { option in
-                            Text(option.localizedStringKey).tag(option)
-                        }
-                    }
-                    Toggle("preferences.media.custom-emojis.animate",
-                           isOn: $identityContext.appPreferences.animateCustomEmojis)
-                    Toggle("preferences.media.headers.animate",
-                           isOn: $identityContext.appPreferences.animateHeaders)
-                }
-                if viewModel.identityContext.identity.authenticated
-                    && !viewModel.identityContext.identity.pending {
-                    Picker("preferences.home-timeline-position-on-startup",
-                           selection: $identityContext.appPreferences.homeTimelineBehavior) {
-                        ForEach(AppPreferences.PositionBehavior.allCases) { option in
-                            Text(option.localizedStringKey).tag(option)
-                        }
-                    }
-                }
-            }
+            readingControls
+            appearanceControls
+            interactionControls
+            mediaControls
         }
+        .contentCardForm()
         .navigationTitle("preferences")
         .alertItem($viewModel.alertItem)
         .onReceive(NotificationCenter.default.publisher(
                     for: UIAccessibility.videoAutoplayStatusDidChangeNotification)) { _ in
             viewModel.objectWillChange.send()
         }
+    }
+}
+
+private extension PreferencesView {
+    var hasAuthenticatedAccount: Bool {
+        let identity = viewModel.identityContext.identity
+        return identity.authenticated && !identity.pending
+    }
+
+    var accountControls: some View {
+        Section {
+            NavigationLink("preferences.filters", destination: FiltersView(
+                viewModel: .init(identityContext: viewModel.identityContext)))
+            if viewModel.shouldShowNotificationTypePreferences {
+                NavigationLink("preferences.notification-types", destination: NotificationTypesPreferencesView(
+                    viewModel: .init(identityContext: viewModel.identityContext)))
+            }
+            Button("preferences.muted-users") {
+                rootViewModel.navigationViewModel?.navigateToMutedUsers()
+            }
+            .foregroundColor(.primary)
+            Button("preferences.blocked-users") {
+                rootViewModel.navigationViewModel?.navigateToBlockedUsers()
+            }
+            .foregroundColor(.primary)
+            NavigationLink("preferences.blocked-domains",
+                           destination: DomainBlocksView(viewModel: viewModel.domainBlocksViewModel()))
+        } header: {
+            Text(viewModel.identityContext.identity.handle)
+        }
+    }
+
+    var postingControls: some View {
+        Section {
+            Toggle("preferences.use-preferences-from-server",
+                   isOn: $viewModel.preferences.useServerPostingReadingPreferences)
+            Group {
+                Picker("preferences.posting-default-visiblility",
+                       selection: $viewModel.preferences.postingDefaultVisibility) {
+                    Text("status.visibility.public").tag(Status.Visibility.public)
+                    Text("status.visibility.unlisted").tag(Status.Visibility.unlisted)
+                    Text("status.visibility.private").tag(Status.Visibility.private)
+                }
+                Toggle("preferences.posting-default-sensitive",
+                       isOn: $viewModel.preferences.postingDefaultSensitive)
+            }
+            .disabled(viewModel.preferences.useServerPostingReadingPreferences)
+        }
+    }
+
+    var readingControls: some View {
+        Section {
+            Group {
+                Picker("preferences.reading-expand-media",
+                       selection: $viewModel.preferences.readingExpandMedia) {
+                    Text("preferences.expand-media.default").tag(Preferences.ExpandMedia.default)
+                    Text("preferences.expand-media.show-all").tag(Preferences.ExpandMedia.showAll)
+                    Text("preferences.expand-media.hide-all").tag(Preferences.ExpandMedia.hideAll)
+                }
+                Toggle("preferences.reading-expand-spoilers",
+                       isOn: $viewModel.preferences.readingExpandSpoilers)
+            }
+            .disabled(viewModel.preferences.useServerPostingReadingPreferences
+                      && viewModel.identityContext.identity.authenticated)
+        } header: {
+            if !hasAuthenticatedAccount {
+                Text(viewModel.identityContext.identity.handle)
+            }
+        }
+    }
+
+    var appearanceControls: some View {
+        Section("preferences.app") {
+            if UIApplication.shared.supportsAlternateIcons {
+                NavigationLink(destination: AppIconPreferencesView(viewModel: viewModel)) {
+                    HStack {
+                        Text("preferences.app-icon")
+                        Spacer()
+                        if let appIcon = AppIcon.current {
+                            if let image = appIcon.image {
+                                image
+                                    .resizable()
+                                    .frame(
+                                        width: UIFont.preferredFont(forTextStyle: .body).lineHeight,
+                                        height: UIFont.preferredFont(forTextStyle: .body).lineHeight)
+                                    .cornerRadius(.defaultCornerRadius / 2)
+                            }
+                            Text(appIcon.nameLocalizedStringKey)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                }
+            }
+            Picker("preferences.app.color-scheme", selection: $identityContext.appPreferences.colorScheme) {
+                ForEach(AppPreferences.ColorScheme.allCases) { option in
+                    Text(option.localizedStringKey).tag(option)
+                }
+            }
+            Picker("preferences.status-word", selection: $identityContext.appPreferences.statusWord) {
+                ForEach(AppPreferences.StatusWord.allCases) { option in
+                    Text(option.localizedStringKey).tag(option)
+                }
+            }
+            if viewModel.supportsRemotePushNotifications {
+                NavigationLink("preferences.notifications",
+                               destination: NotificationPreferencesView(viewModel: viewModel))
+            }
+        }
+    }
+
+    var interactionControls: some View {
+        Section {
+            Toggle("preferences.show-reblog-and-favorite-counts",
+                   isOn: $identityContext.appPreferences.showReblogAndFavoriteCounts)
+            Toggle("preferences.require-double-tap-to-reblog",
+                   isOn: $identityContext.appPreferences.requireDoubleTapToReblog)
+            Toggle("preferences.require-double-tap-to-favorite",
+                   isOn: $identityContext.appPreferences.requireDoubleTapToFavorite)
+            if hasAuthenticatedAccount {
+                Picker("preferences.home-timeline-position-on-startup",
+                       selection: $identityContext.appPreferences.homeTimelineBehavior) {
+                    ForEach(AppPreferences.PositionBehavior.allCases) { option in
+                        Text(option.localizedStringKey).tag(option)
+                    }
+                }
+            }
+            Toggle("preferences.links.open-in-default-browser",
+                   isOn: $identityContext.appPreferences.openLinksInDefaultBrowser)
+            if !identityContext.appPreferences.openLinksInDefaultBrowser {
+                Toggle("preferences.links.use-universal-links",
+                       isOn: $identityContext.appPreferences.useUniversalLinks)
+            }
+        }
+    }
+
+    var mediaControls: some View {
+        Section("preferences.media") {
+            Picker("preferences.media.autoplay.gifs",
+                   selection: $identityContext.appPreferences.autoplayGIFs) {
+                ForEach(AppPreferences.Autoplay.allCases) { option in
+                    Text(option.localizedStringKey).tag(option)
+                }
+            }
+            Picker("preferences.media.autoplay.videos",
+                   selection: $identityContext.appPreferences.autoplayVideos) {
+                ForEach(AppPreferences.Autoplay.allCases) { option in
+                    Text(option.localizedStringKey).tag(option)
+                }
+            }
+            Picker("preferences.media.avatars.animate",
+                   selection: $identityContext.appPreferences.animateAvatars) {
+                ForEach(AppPreferences.AnimateAvatars.allCases) { option in
+                    Text(option.localizedStringKey).tag(option)
+                }
+            }
+            Toggle("preferences.media.custom-emojis.animate",
+                   isOn: $identityContext.appPreferences.animateCustomEmojis)
+            Toggle("preferences.media.headers.animate",
+                   isOn: $identityContext.appPreferences.animateHeaders)
+        }
+    }
+}
+
+extension View {
+    func contentCardForm() -> some View {
+        formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .contentCardPageBackground()
+    }
+
+    func contentCardPageBackground() -> some View {
+        background(Color(uiColor: ContentCardStyle.pageBackground))
     }
 }
 

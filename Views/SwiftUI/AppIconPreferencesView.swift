@@ -21,6 +21,7 @@ struct AppIconPreferencesView: View {
             }
             .padding()
         }
+        .contentCardPageBackground()
         .alertItem($alertItem)
         .navigationTitle("preferences.app-icon")
     }

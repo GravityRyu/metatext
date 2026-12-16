@@ -8,6 +8,7 @@ import ViewModels
 final class CompositionView: UIView {
     let avatarImageView = AvatarImageView()
     let changeIdentityButton = UIButton()
+    private let identityLabel = UILabel()
     let spoilerTextField = UITextField()
     let textView = ImagePastableTextView()
     let textViewPlaceholder = UILabel()
@@ -61,12 +62,21 @@ private extension CompositionView {
     // swiftlint:disable:next function_body_length
     func initialSetup() {
         tag = viewModel.id.hashValue
+        ContentCardStyle.installBackground(in: self)
 
-        addSubview(avatarImageView)
-        avatarImageView.translatesAutoresizingMaskIntoConstraints = false
-        avatarImageView.layer.cornerRadius = .avatarDimension / 2
+        let headerView = UIStackView(arrangedSubviews: [avatarImageView, identityLabel, removeButton])
+        headerView.alignment = .center
+        headerView.spacing = .defaultSpacing
+
+        avatarImageView.layer.cornerRadius = .minimumButtonDimension / 2
         avatarImageView.clipsToBounds = true
         avatarImageView.setContentHuggingPriority(.required, for: .horizontal)
+
+        identityLabel.font = .preferredFont(forTextStyle: .headline)
+        identityLabel.adjustsFontForContentSizeCategory = true
+        identityLabel.numberOfLines = 0
+        identityLabel.lineBreakMode = .byCharWrapping
+        identityLabel.isAccessibilityElement = false
 
         changeIdentityButton.translatesAutoresizingMaskIntoConstraints = false
         avatarImageView.addSubview(changeIdentityButton)
@@ -82,6 +92,11 @@ private extension CompositionView {
         stackView.translatesAutoresizingMaskIntoConstraints = false
         stackView.axis = .vertical
         stackView.spacing = .defaultSpacing
+        stackView.addArrangedSubview(headerView)
+
+        let headerDivider = UIView()
+        headerDivider.backgroundColor = .separator
+        stackView.addArrangedSubview(headerDivider)
 
         let spoilerTextinputAccessoryView = CompositionInputAccessoryView(
             viewModel: viewModel,
@@ -109,6 +124,7 @@ private extension CompositionView {
         stackView.addArrangedSubview(textView)
         textView.keyboardType = .twitter
         textView.isScrollEnabled = false
+        textView.backgroundColor = .clear
         textView.adjustsFontForContentSizeCategory = true
         textView.font = textViewFont
         textView.textContainerInset = .zero
@@ -123,6 +139,7 @@ private extension CompositionView {
         textViewPlaceholder.font = .preferredFont(forTextStyle: .body)
         textViewPlaceholder.textColor = .secondaryLabel
         textViewPlaceholder.text = NSLocalizedString("compose.prompt", comment: "")
+        textViewPlaceholder.numberOfLines = 0
 
         stackView.addArrangedSubview(attachmentsView)
         attachmentsView.isHidden_stackViewSafe = true
@@ -134,8 +151,6 @@ private extension CompositionView {
         stackView.addArrangedSubview(pollView)
         pollView.isHidden_stackViewSafe = true
 
-        addSubview(removeButton)
-        removeButton.translatesAutoresizingMaskIntoConstraints = false
         removeButton.showsMenuAsPrimaryAction = true
         removeButton.menu = UIMenu(
             children: [
@@ -149,20 +164,21 @@ private extension CompositionView {
                 }])
         removeButton.setContentHuggingPriority(.required, for: .horizontal)
         removeButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+        let minimumRemoveWidth = removeButton.widthAnchor.constraint(greaterThanOrEqualToConstant: .minimumButtonDimension)
+        minimumRemoveWidth.priority = .justBelowMax
 
+        let threadGutter = UILayoutGuide()
+        addLayoutGuide(threadGutter)
         for view in [inReplyToView, hasReplyFollowingView] {
             addSubview(view)
             view.translatesAutoresizingMaskIntoConstraints = false
             view.backgroundColor = .opaqueSeparator
+            view.isUserInteractionEnabled = false
             view.widthAnchor.constraint(equalToConstant: .hairline).isActive = true
         }
 
         textView.text = viewModel.text
         spoilerTextField.text = viewModel.contentWarning
-
-        let textViewBaselineConstraint = textView.topAnchor.constraint(
-            lessThanOrEqualTo: avatarImageView.centerYAnchor,
-            constant: -textViewFont.lineHeight / 2)
 
         viewModel.$text.map(\.isEmpty)
             .sink { [weak self] in self?.textViewPlaceholder.isHidden_stackViewSafe = !$0 }
@@ -185,7 +201,6 @@ private extension CompositionView {
 
                 UIView.animate(withDuration: .zeroIfReduceMotion(.shortAnimationDuration)) {
                     self.spoilerTextField.isHidden_stackViewSafe = !displayContentWarning
-                    textViewBaselineConstraint.isActive = !displayContentWarning
                 }
             }
             .store(in: &cancellables)
@@ -196,6 +211,7 @@ private extension CompositionView {
 
                 self.avatarImageView.setAvatar($0.identity.avatarRequest(
                     animates: $0.appPreferences.animateAvatars == .everywhere))
+                self.identityLabel.text = $0.identity.handle
                 self.changeIdentityButton.accessibilityLabel = $0.identity.handle
                 self.changeIdentityButton.accessibilityHint =
                     NSLocalizedString("compose.change-identity-button.accessibility-hint", comment: "")
@@ -266,31 +282,34 @@ private extension CompositionView {
             .sink { [weak self] in self?.spoilerTextAutocompleteSelected($0) }
             .store(in: &cancellables)
 
-        let guide = UIDevice.current.userInterfaceIdiom == .pad ? readableContentGuide : layoutMarginsGuide
+        let horizontalGuide = UIDevice.current.userInterfaceIdiom == .pad ? readableContentGuide : layoutMarginsGuide
         let constraints = [
-            avatarImageView.heightAnchor.constraint(equalToConstant: .avatarDimension),
-            avatarImageView.widthAnchor.constraint(equalToConstant: .avatarDimension),
-            avatarImageView.topAnchor.constraint(equalTo: guide.topAnchor),
-            avatarImageView.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
-            avatarImageView.bottomAnchor.constraint(lessThanOrEqualTo: guide.bottomAnchor),
+            avatarImageView.heightAnchor.constraint(equalToConstant: .minimumButtonDimension),
+            avatarImageView.widthAnchor.constraint(equalTo: avatarImageView.heightAnchor),
             changeIdentityButton.leadingAnchor.constraint(equalTo: avatarImageView.leadingAnchor),
             changeIdentityButton.topAnchor.constraint(equalTo: avatarImageView.topAnchor),
             changeIdentityButton.bottomAnchor.constraint(equalTo: avatarImageView.bottomAnchor),
             changeIdentityButton.trailingAnchor.constraint(equalTo: avatarImageView.trailingAnchor),
-            stackView.leadingAnchor.constraint(equalTo: avatarImageView.trailingAnchor, constant: .defaultSpacing),
-            stackView.topAnchor.constraint(greaterThanOrEqualTo: guide.topAnchor),
-            stackView.bottomAnchor.constraint(lessThanOrEqualTo: guide.bottomAnchor),
+            stackView.leadingAnchor.constraint(equalTo: horizontalGuide.leadingAnchor),
+            stackView.trailingAnchor.constraint(equalTo: horizontalGuide.trailingAnchor),
+            stackView.topAnchor.constraint(equalTo: layoutMarginsGuide.topAnchor),
+            stackView.bottomAnchor.constraint(equalTo: layoutMarginsGuide.bottomAnchor),
+            headerDivider.heightAnchor.constraint(equalToConstant: .hairline),
             textViewPlaceholder.leadingAnchor.constraint(equalTo: textView.leadingAnchor),
             textViewPlaceholder.topAnchor.constraint(equalTo: textView.topAnchor),
             textViewPlaceholder.trailingAnchor.constraint(equalTo: textView.trailingAnchor),
-            removeButton.leadingAnchor.constraint(equalTo: stackView.trailingAnchor, constant: .defaultSpacing),
-            removeButton.topAnchor.constraint(equalTo: guide.topAnchor),
-            removeButton.trailingAnchor.constraint(equalTo: guide.trailingAnchor),
-            inReplyToView.centerXAnchor.constraint(equalTo: avatarImageView.centerXAnchor),
+            textView.heightAnchor.constraint(greaterThanOrEqualTo: textViewPlaceholder.heightAnchor),
+            minimumRemoveWidth,
+            removeButton.heightAnchor.constraint(greaterThanOrEqualToConstant: .minimumButtonDimension),
+            threadGutter.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor),
+            threadGutter.widthAnchor.constraint(equalToConstant: ContentCardStyle.insets.leading),
+            threadGutter.topAnchor.constraint(equalTo: topAnchor),
+            threadGutter.bottomAnchor.constraint(equalTo: bottomAnchor),
+            inReplyToView.centerXAnchor.constraint(equalTo: threadGutter.centerXAnchor),
             inReplyToView.topAnchor.constraint(equalTo: topAnchor),
-            inReplyToView.bottomAnchor.constraint(equalTo: avatarImageView.topAnchor),
-            hasReplyFollowingView.centerXAnchor.constraint(equalTo: avatarImageView.centerXAnchor),
-            hasReplyFollowingView.topAnchor.constraint(equalTo: avatarImageView.bottomAnchor),
+            inReplyToView.bottomAnchor.constraint(equalTo: avatarImageView.centerYAnchor),
+            hasReplyFollowingView.centerXAnchor.constraint(equalTo: threadGutter.centerXAnchor),
+            hasReplyFollowingView.topAnchor.constraint(equalTo: avatarImageView.centerYAnchor),
             hasReplyFollowingView.bottomAnchor.constraint(equalTo: bottomAnchor)
         ]
 

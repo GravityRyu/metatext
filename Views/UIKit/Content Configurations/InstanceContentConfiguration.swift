@@ -5,6 +5,7 @@ import ViewModels
 
 struct InstanceContentConfiguration {
     let viewModel: InstanceViewModel
+    let id = UUID()
 }
 
 extension InstanceContentConfiguration: UIContentConfiguration {

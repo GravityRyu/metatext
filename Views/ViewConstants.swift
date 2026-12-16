@@ -45,3 +45,81 @@ extension UIImage {
 extension UILayoutPriority {
     static let justBelowMax: Self = .init(999)
 }
+
+enum ContentCardStyle {
+    static let insets = NSDirectionalEdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12)
+    static let padding: CGFloat = 12
+    static let margins = NSDirectionalEdgeInsets(top: insets.top + padding,
+                                                 leading: insets.leading + padding,
+                                                 bottom: insets.bottom + padding,
+                                                 trailing: insets.trailing + padding)
+    static let avatarDimension: CGFloat = 40
+    static let cornerRadius: CGFloat = 17
+
+    static let pageBackground = UIColor { traits in
+        (traits.userInterfaceStyle == .dark ? UIColor.systemBackground : .systemGroupedBackground)
+            .resolvedColor(with: traits)
+    }
+
+    static let background = UIColor { traits in
+        (traits.userInterfaceStyle == .dark ? UIColor.secondarySystemBackground : .secondarySystemGroupedBackground)
+            .resolvedColor(with: traits)
+    }
+
+    private static let selectedBackground = UIColor { traits in
+        (traits.userInterfaceStyle == .dark ? UIColor.systemGray4 : .systemGray6).resolvedColor(with: traits)
+    }
+
+    static func configuration(for state: UICellConfigurationState) -> UIBackgroundConfiguration {
+        var card = UIBackgroundConfiguration.clear()
+        card.backgroundInsets = insets
+        card.cornerRadius = cornerRadius
+        card.backgroundColor = state.isHighlighted || state.isSelected ? selectedBackground : background
+        card.strokeColor = .separator
+        card.strokeWidth = 1 / max(1, state.traitCollection.displayScale)
+        return card
+    }
+
+    static func installBackground(in view: UIView) {
+        view.directionalLayoutMargins = margins
+        guard !view.subviews.contains(where: { $0 is CardBackgroundView }) else { return }
+
+        let card = CardBackgroundView()
+        let guide = view.safeAreaLayoutGuide
+        view.insertSubview(card, at: 0)
+        NSLayoutConstraint.activate([
+            card.topAnchor.constraint(equalTo: guide.topAnchor, constant: insets.top),
+            card.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: insets.leading),
+            card.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -insets.bottom),
+            card.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -insets.trailing)
+        ])
+    }
+
+    private final class CardBackgroundView: UIView {
+        init() {
+            super.init(frame: .zero)
+
+            translatesAutoresizingMaskIntoConstraints = false
+            isUserInteractionEnabled = false
+            backgroundColor = ContentCardStyle.background
+            layer.cornerRadius = ContentCardStyle.cornerRadius
+            layer.cornerCurve = .continuous
+            updateStroke()
+
+            registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitUserInterfaceLevel.self,
+                                     UITraitDisplayScale.self, UITraitAccessibilityContrast.self]) {
+                (view: CardBackgroundView, _) in view.updateStroke()
+            }
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) has not been implemented")
+        }
+
+        private func updateStroke() {
+            layer.borderColor = UIColor.separator.resolvedColor(with: traitCollection).cgColor
+            layer.borderWidth = 1 / max(1, traitCollection.displayScale)
+        }
+    }
+}

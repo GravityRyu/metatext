@@ -23,7 +23,7 @@ extension CollectionItem {
         ConversationTableViewCell.self,
         TagTableViewCell.self,
         AnnouncementTableViewCell.self,
-        SeparatorConfiguredTableViewCell.self]
+        ContentCardTableViewCell.self]
 
     var cellClass: AnyClass {
         switch self {
@@ -33,8 +33,10 @@ extension CollectionItem {
             return AccountTableViewCell.self
         case .loadMore:
             return LoadMoreTableViewCell.self
-        case let .notification(_, statusConfiguration):
-            return statusConfiguration == nil ? NotificationTableViewCell.self : StatusTableViewCell.self
+        case let .notification(notification, statusConfiguration):
+            return notification.status == nil || statusConfiguration == nil
+                ? NotificationTableViewCell.self
+                : StatusTableViewCell.self
         case .conversation:
             return ConversationTableViewCell.self
         case .tag:
@@ -42,24 +44,29 @@ extension CollectionItem {
         case .announcement:
             return AnnouncementTableViewCell.self
         case .moreResults:
-            return SeparatorConfiguredTableViewCell.self
+            return ContentCardTableViewCell.self
         }
     }
 
-    func estimatedHeight(width: CGFloat, identityContext: IdentityContext, statusCardWidth: CGFloat? = nil) -> CGFloat {
+    func estimatedHeight(width: CGFloat, identityContext: IdentityContext) -> CGFloat {
         switch self {
         case let .status(status, configuration, _):
             return StatusView.estimatedHeight(
                 width: width,
                 identityContext: identityContext,
                 status: status,
-                configuration: configuration,
-                statusCardWidth: statusCardWidth)
+                configuration: configuration)
         case let .account(account, configuration, _):
             return AccountView.estimatedHeight(width: width, account: account, configuration: configuration)
         case .loadMore:
             return LoadMoreView.estimatedHeight
         case let .notification(notification, configuration):
+            if let status = notification.status, let configuration = configuration {
+                return StatusView.estimatedHeight(width: width,
+                                                  identityContext: identityContext,
+                                                  status: status,
+                                                  configuration: configuration)
+            }
             return NotificationView.estimatedHeight(
                 width: width,
                 identityContext: identityContext,

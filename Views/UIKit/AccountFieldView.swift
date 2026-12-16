@@ -11,6 +11,7 @@ final class AccountFieldView: UIView {
     let checkButton = UIButton()
     private let columns = UIStackView()
     private var nameWidthConstraint: NSLayoutConstraint?
+    private var valueLeadingConstraint: NSLayoutConstraint?
     private var cancellables = Set<AnyCancellable>()
 
     // swiftlint:disable:next function_body_length
@@ -25,7 +26,7 @@ final class AccountFieldView: UIView {
             .sink { [weak self] _ in self?.configureUserInteractionEnabledForAccessibility() }
             .store(in: &cancellables)
 
-        backgroundColor = StatusTableViewCell.cardBackground
+        backgroundColor = ContentCardStyle.background
 
         addSubview(columns)
         columns.translatesAutoresizingMaskIntoConstraints = false
@@ -35,14 +36,12 @@ final class AccountFieldView: UIView {
         let nameBackgroundView = UIView()
 
         columns.addArrangedSubview(nameBackgroundView)
-        nameBackgroundView.backgroundColor = .secondarySystemBackground
+        nameBackgroundView.backgroundColor = ContentCardStyle.background
 
         let valueBackgroundView = UIView()
 
         columns.addArrangedSubview(valueBackgroundView)
-        valueBackgroundView.backgroundColor = verifiedAt == nil
-            ? StatusTableViewCell.cardBackground
-            : UIColor.systemGreen.withAlphaComponent(0.12)
+        valueBackgroundView.backgroundColor = ContentCardStyle.background
 
         nameBackgroundView.addSubview(nameLabel)
         nameLabel.translatesAutoresizingMaskIntoConstraints = false
@@ -109,24 +108,24 @@ final class AccountFieldView: UIView {
         }
 
         let nameWidth = nameBackgroundView.widthAnchor.constraint(equalTo: columns.widthAnchor, multiplier: 0.35)
+        let valueLeading = valueStackView.leadingAnchor.constraint(
+            equalTo: valueBackgroundView.leadingAnchor,
+            constant: .defaultSpacing)
         nameWidthConstraint = nameWidth
+        valueLeadingConstraint = valueLeading
 
         NSLayoutConstraint.activate([
             nameWidth,
+            valueLeading,
             columns.leadingAnchor.constraint(equalTo: leadingAnchor),
             columns.trailingAnchor.constraint(equalTo: trailingAnchor),
             columns.topAnchor.constraint(equalTo: topAnchor),
             columns.bottomAnchor.constraint(equalTo: bottomAnchor),
-            nameLabel.leadingAnchor.constraint(equalTo: nameBackgroundView.leadingAnchor, constant: .defaultSpacing),
+            nameLabel.leadingAnchor.constraint(equalTo: nameBackgroundView.leadingAnchor),
             nameLabel.trailingAnchor.constraint(equalTo: nameBackgroundView.trailingAnchor, constant: -.defaultSpacing),
             nameLabel.topAnchor.constraint(greaterThanOrEqualTo: nameBackgroundView.topAnchor, constant: .defaultSpacing),
             nameLabel.centerYAnchor.constraint(equalTo: nameBackgroundView.centerYAnchor),
-            valueStackView.leadingAnchor.constraint(
-                equalTo: valueBackgroundView.leadingAnchor,
-                constant: .defaultSpacing),
-            valueStackView.trailingAnchor.constraint(
-                equalTo: valueBackgroundView.trailingAnchor,
-                constant: -.defaultSpacing),
+            valueStackView.trailingAnchor.constraint(equalTo: valueBackgroundView.trailingAnchor),
             valueStackView.topAnchor.constraint(
                 greaterThanOrEqualTo: valueBackgroundView.topAnchor,
                 constant: .defaultSpacing),
@@ -185,6 +184,7 @@ final class AccountFieldView: UIView {
         nameWidthConstraint?.isActive = false
         columns.axis = axis
         nameWidthConstraint?.isActive = !isStacked
+        valueLeadingConstraint?.constant = isStacked ? 0 : .defaultSpacing
     }
 }
 

@@ -41,7 +41,7 @@ final class NewStatusViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
 
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = ContentCardStyle.pageBackground
 
         view.addSubview(scrollView)
         scrollView.translatesAutoresizingMaskIntoConstraints = false
@@ -49,7 +49,6 @@ final class NewStatusViewController: UIViewController {
         scrollView.addSubview(stackView)
         stackView.translatesAutoresizingMaskIntoConstraints = false
         stackView.axis = .vertical
-        stackView.distribution = .equalSpacing
 
         scrollView.addSubview(activityIndicatorView)
         activityIndicatorView.translatesAutoresizingMaskIntoConstraints = false
@@ -60,11 +59,11 @@ final class NewStatusViewController: UIViewController {
             scrollView.topAnchor.constraint(equalTo: view.topAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            stackView.leadingAnchor.constraint(equalTo: scrollView.leadingAnchor),
-            stackView.topAnchor.constraint(equalTo: scrollView.topAnchor),
-            stackView.trailingAnchor.constraint(equalTo: scrollView.trailingAnchor),
-            stackView.bottomAnchor.constraint(equalTo: scrollView.bottomAnchor),
-            stackView.widthAnchor.constraint(equalTo: scrollView.widthAnchor),
+            stackView.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor),
+            stackView.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor),
+            stackView.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor),
+            stackView.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor),
+            stackView.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
             activityIndicatorView.centerXAnchor.constraint(equalTo: scrollView.centerXAnchor),
             activityIndicatorView.centerYAnchor.constraint(equalTo: scrollView.centerYAnchor)
         ])
@@ -85,9 +84,11 @@ final class NewStatusViewController: UIViewController {
         #if !IS_SHARE_EXTENSION
         if let inReplyToViewModel = viewModel.inReplyToViewModel {
             let statusView = StatusView(configuration: .init(viewModel: inReplyToViewModel))
+            ContentCardStyle.installBackground(in: statusView)
 
             statusView.isUserInteractionEnabled = false
-            statusView.bodyView.alpha = 0.5
+            statusView.bodyView.isReadOnlyPreview = true
+            statusView.accessibilityCustomActions = nil
             statusView.buttonsStackView.isHidden_stackViewSafe = true
 
             stackView.addArrangedSubview(statusView)
@@ -184,6 +185,7 @@ private extension NewStatusViewController {
     }
 
     func set(compositionViewModels: [CompositionViewModel]) {
+        let hasReplyPreview = stackView.arrangedSubviews.first.map { !($0 is CompositionView) } ?? false
         let diff = compositionViewModels.map(\.id)
             .difference(from: stackView.arrangedSubviews.compactMap { ($0 as? CompositionView)?.id })
 
@@ -195,7 +197,7 @@ private extension NewStatusViewController {
             let compositionView = CompositionView(
                 viewModel: compositionViewModel,
                 parentViewModel: viewModel)
-            let adjustedIndex = viewModel.inReplyToViewModel == nil ? index : index + 1
+            let adjustedIndex = hasReplyPreview ? index + 1 : index
 
             stackView.insertArrangedSubview(compositionView, at: adjustedIndex)
             compositionView.textView.becomeFirstResponder()
@@ -212,12 +214,11 @@ private extension NewStatusViewController {
                   let index = stackView.arrangedSubviews.firstIndex(where: { ($0 as? CompositionView)?.id == id })
             else { continue }
 
-            if (stackView.arrangedSubviews[index] as? CompositionView)?.textView.isFirstResponder ?? false {
-                if index > 0 {
-                    (stackView.arrangedSubviews[index - 1] as? CompositionView)?.textView.becomeFirstResponder()
-                } else if stackView.arrangedSubviews.count > index {
-                    (stackView.arrangedSubviews[index + 1] as? CompositionView)?.textView.becomeFirstResponder()
-                }
+            if let draft = stackView.arrangedSubviews[index] as? CompositionView,
+               draft.textView.isFirstResponder || draft.spoilerTextField.isFirstResponder {
+                let previousDraft = stackView.arrangedSubviews.prefix(index).last { $0 is CompositionView }
+                let nextDraft = stackView.arrangedSubviews.dropFirst(index + 1).first { $0 is CompositionView }
+                ((previousDraft ?? nextDraft) as? CompositionView)?.textView.becomeFirstResponder()
             }
 
             stackView.arrangedSubviews[index].removeFromSuperview()
@@ -226,7 +227,7 @@ private extension NewStatusViewController {
         for compositionView in stackView.arrangedSubviews.compactMap({ $0 as? CompositionView }) {
             compositionView.removeButton.isHidden_stackViewSafe = compositionViewModels.count == 1
             compositionView.inReplyToView.isHidden_stackViewSafe = compositionView === stackView.arrangedSubviews.first
-                && viewModel.inReplyToViewModel == nil
+                && !hasReplyPreview
             compositionView.hasReplyFollowingView.isHidden_stackViewSafe =
                 compositionView === stackView.arrangedSubviews.last
         }

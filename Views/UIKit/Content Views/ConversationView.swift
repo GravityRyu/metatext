@@ -9,10 +9,13 @@ final class ConversationView: UIView {
     let displayNamesLabel = AnimatedAttachmentLabel()
     let unreadIndicator = UIImageView(image: UIImage(
                                         systemName: "circlebadge.fill",
-                                        withConfiguration: UIImage.SymbolConfiguration(scale: .small)))
+                                        withConfiguration: UIImage.SymbolConfiguration(pointSize: .defaultSpacing)))
     let timeLabel = UILabel()
     let statusBodyView = StatusBodyView()
 
+    private let namesTimeStackView = UIStackView()
+    private let bodyDivider = UIView()
+    private lazy var avatarWidth = avatarsView.widthAnchor.constraint(equalToConstant: ContentCardStyle.avatarDimension)
     private var conversationConfiguration: ConversationContentConfiguration
 
     init(configuration: ConversationContentConfiguration) {
@@ -34,17 +37,20 @@ extension ConversationView {
     static func estimatedHeight(width: CGFloat,
                                 identityContext: IdentityContext,
                                 conversation: Conversation) -> CGFloat {
-        guard let status = conversation.lastStatus else { return UITableView.automaticDimension }
-
-        let bodyWidth = width - .defaultSpacing - .avatarDimension
-
-        return .defaultSpacing * 2
-            + UIFont.preferredFont(forTextStyle: .headline).lineHeight
-            + StatusBodyView.estimatedHeight(
-                width: bodyWidth,
+        let margins = ContentCardStyle.margins
+        let nameHeight = UIFont.preferredFont(forTextStyle: .headline).lineHeight
+        let headerHeight = max(ContentCardStyle.avatarDimension, nameHeight)
+        let bodyHeight = conversation.lastStatus.map {
+            StatusBodyView.estimatedHeight(
+                width: max(1, width - margins.leading - margins.trailing),
                 identityContext: identityContext,
-                status: status,
-                configuration: .default)
+                status: $0,
+                configuration: .default,
+                isReadOnlyPreview: true)
+        } ?? 0
+
+        return margins.top + headerHeight + margins.bottom
+            + (bodyHeight > 0 ? .defaultSpacing * 2 + .hairline + bodyHeight : 0)
     }
 }
 
@@ -64,38 +70,36 @@ extension ConversationView: UIContentView {
 private extension ConversationView {
     // swiftlint:disable:next function_body_length
     func initialSetup() {
-        let containerStackView = UIStackView()
-        let sideStackView = UIStackView()
-        let mainStackView = UIStackView()
-        let namesTimeStackView = UIStackView()
+        let namesStackView = UIStackView(arrangedSubviews: [unreadIndicator, displayNamesLabel])
+        namesStackView.spacing = .compactSpacing
+        namesStackView.alignment = .center
+
+        let headerView = UIStackView(arrangedSubviews: [avatarsView, namesTimeStackView])
+        headerView.alignment = .center
+        headerView.spacing = .defaultSpacing
+
+        let containerStackView = UIStackView(arrangedSubviews: [headerView, bodyDivider, statusBodyView])
 
         addSubview(containerStackView)
+        directionalLayoutMargins = ContentCardStyle.margins
         containerStackView.translatesAutoresizingMaskIntoConstraints = false
+        containerStackView.axis = .vertical
         containerStackView.spacing = .defaultSpacing
 
-        sideStackView.alignment = .top
-        sideStackView.spacing = .compactSpacing
-        sideStackView.addArrangedSubview(avatarsView)
-        containerStackView.addArrangedSubview(sideStackView)
-
-        namesTimeStackView.spacing = .compactSpacing
-        namesTimeStackView.alignment = .top
-        namesTimeStackView.addArrangedSubview(displayNamesLabel)
-        namesTimeStackView.addArrangedSubview(unreadIndicator)
+        namesTimeStackView.spacing = .defaultSpacing
+        namesTimeStackView.addArrangedSubview(namesStackView)
         namesTimeStackView.addArrangedSubview(timeLabel)
-
-        mainStackView.axis = .vertical
-        mainStackView.spacing = .compactSpacing
-        mainStackView.addArrangedSubview(namesTimeStackView)
-        mainStackView.addArrangedSubview(statusBodyView)
-        containerStackView.addArrangedSubview(mainStackView)
 
         displayNamesLabel.font = .preferredFont(forTextStyle: .headline)
         displayNamesLabel.adjustsFontForContentSizeCategory = true
         displayNamesLabel.numberOfLines = 0
+        displayNamesLabel.lineBreakMode = .byWordWrapping
+        displayNamesLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        displayNamesLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         unreadIndicator.contentMode = .scaleAspectFit
         unreadIndicator.setContentHuggingPriority(.required, for: .horizontal)
+        unreadIndicator.setContentCompressionResistancePriority(.required, for: .horizontal)
 
         timeLabel.font = .preferredFont(forTextStyle: .subheadline)
         timeLabel.adjustsFontForContentSizeCategory = true
@@ -103,24 +107,40 @@ private extension ConversationView {
         timeLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
         timeLabel.setContentHuggingPriority(.required, for: .horizontal)
 
-        statusBodyView.alpha = 0.5
+        bodyDivider.backgroundColor = .separator
+        statusBodyView.isReadOnlyPreview = true
         statusBodyView.isUserInteractionEnabled = false
 
-        let avatarsHeightConstraint = avatarsView.heightAnchor.constraint(equalToConstant: .avatarDimension)
-
-        avatarsHeightConstraint.priority = .justBelowMax
+        let dividerHeight = bodyDivider.heightAnchor.constraint(equalToConstant: .hairline)
+        dividerHeight.priority = .justBelowMax
 
         NSLayoutConstraint.activate([
-            containerStackView.leadingAnchor.constraint(equalTo: readableContentGuide.leadingAnchor),
-            containerStackView.topAnchor.constraint(equalTo: readableContentGuide.topAnchor),
-            containerStackView.trailingAnchor.constraint(equalTo: readableContentGuide.trailingAnchor),
-            containerStackView.bottomAnchor.constraint(equalTo: readableContentGuide.bottomAnchor),
-            avatarsView.widthAnchor.constraint(equalToConstant: .avatarDimension),
-            avatarsHeightConstraint,
-            sideStackView.widthAnchor.constraint(equalToConstant: .avatarDimension)
+            containerStackView.leadingAnchor.constraint(equalTo: layoutMarginsGuide.leadingAnchor),
+            containerStackView.topAnchor.constraint(equalTo: layoutMarginsGuide.topAnchor),
+            containerStackView.trailingAnchor.constraint(equalTo: layoutMarginsGuide.trailingAnchor),
+            containerStackView.bottomAnchor.constraint(equalTo: layoutMarginsGuide.bottomAnchor),
+            avatarWidth,
+            avatarsView.heightAnchor.constraint(equalTo: avatarsView.widthAnchor),
+            dividerHeight
         ])
 
         isAccessibilityElement = true
+        updateHeaderLayout()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in
+            view.updateHeaderLayout()
+            view.applyConversationConfiguration()
+        }
+    }
+
+    func updateHeaderLayout() {
+        let isAccessibilitySize = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        namesTimeStackView.axis = isAccessibilitySize ? .vertical : .horizontal
+        namesTimeStackView.alignment = isAccessibilitySize ? .fill : .top
+        displayNamesLabel.font = .preferredFont(forTextStyle: .headline, compatibleWith: traitCollection)
+        timeLabel.numberOfLines = isAccessibilitySize ? 0 : 1
+        timeLabel.textAlignment = .natural
+        timeLabel.setContentHuggingPriority(isAccessibilitySize ? .defaultLow : .required, for: .horizontal)
+        timeLabel.setContentCompressionResistancePriority(isAccessibilitySize ? .defaultHigh : .required, for: .horizontal)
     }
 
     func applyConversationConfiguration() {
@@ -137,9 +157,19 @@ private extension ConversationView {
         unreadIndicator.isHidden = !viewModel.isUnread
         displayNamesLabel.attributedText = mutableDisplayNames
         timeLabel.text = viewModel.statusViewModel?.time
+        timeLabel.isHidden = timeLabel.text == nil
         timeLabel.accessibilityLabel = viewModel.statusViewModel?.accessibilityTime
         statusBodyView.viewModel = viewModel.statusViewModel
+        statusBodyView.isHidden = !statusBodyView.hasPreviewContent
+        bodyDivider.isHidden = statusBodyView.isHidden
         avatarsView.viewModel = viewModel
+        if viewModel.accountViewModels.isEmpty {
+            avatarWidth.constant = 0
+            avatarsView.isHidden = true
+        } else {
+            avatarsView.isHidden = false
+            avatarWidth.constant = ContentCardStyle.avatarDimension
+        }
 
         let accessibilityAttributedLabel = NSMutableAttributedString(attributedString: mutableDisplayNames)
 
@@ -147,7 +177,9 @@ private extension ConversationView {
             accessibilityAttributedLabel.appendWithSeparator(NSLocalizedString("conversation.unread", comment: ""))
         }
 
-        if let statusBodyAccessibilityAttributedLabel = statusBodyView.accessibilityAttributedLabel {
+        if !statusBodyView.isHidden,
+           let statusBodyAccessibilityAttributedLabel = statusBodyView.accessibilityAttributedLabel,
+           statusBodyAccessibilityAttributedLabel.length > 0 {
             accessibilityAttributedLabel.appendWithSeparator(statusBodyAccessibilityAttributedLabel)
         }
 

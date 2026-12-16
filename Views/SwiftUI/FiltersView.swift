@@ -18,6 +18,7 @@ struct FiltersView: View {
             section(title: "filters.active", filters: viewModel.activeFilters)
             section(title: "filters.expired", filters: viewModel.expiredFilters)
         }
+        .contentCardForm()
         .navigationTitle("preferences.filters")
         .toolbar {
             ToolbarItem(placement: ToolbarItemPlacement.navigationBarTrailing) {

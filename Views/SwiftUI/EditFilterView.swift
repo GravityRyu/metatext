@@ -58,6 +58,7 @@ struct EditFilterView: View {
                 })
             }
         }
+        .contentCardForm()
         .alertItem($viewModel.alertItem)
         .onReceive(viewModel.saveCompleted) { presentationMode.wrappedValue.dismiss() }
         .navigationTitle(viewModel.isNew ? "filter.add-new" : "filter.edit")

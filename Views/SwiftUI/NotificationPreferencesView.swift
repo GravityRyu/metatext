@@ -37,6 +37,7 @@ struct NotificationPreferencesView: View {
                 }
             }
         }
+        .contentCardForm()
         .navigationTitle("preferences.notifications")
     }
 }

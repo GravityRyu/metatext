@@ -19,24 +19,20 @@ final class ExploreSectionHeaderView: UICollectionReusableView {
 
 private extension ExploreSectionHeaderView {
     func initialSetup() {
-        backgroundColor = .systemBackground
+        backgroundColor = .clear
+        directionalLayoutMargins = .init(top: .defaultSpacing, leading: ContentCardStyle.margins.leading,
+                                         bottom: .compactSpacing, trailing: ContentCardStyle.margins.trailing)
 
         addSubview(label)
         label.translatesAutoresizingMaskIntoConstraints = false
         label.adjustsFontForContentSizeCategory = true
         label.font = .preferredFont(forTextStyle: .headline)
         label.textColor = .secondaryLabel
-
-        let leadingConstraint: NSLayoutConstraint
-
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            leadingConstraint = label.leadingAnchor.constraint(equalToSystemSpacingAfter: leadingAnchor, multiplier: 1)
-        } else {
-            leadingConstraint = label.leadingAnchor.constraint(equalTo: layoutMarginsGuide.leadingAnchor)
-        }
+        label.numberOfLines = 0
+        label.accessibilityTraits.insert(.header)
 
         NSLayoutConstraint.activate([
-            leadingConstraint,
+            label.leadingAnchor.constraint(equalTo: layoutMarginsGuide.leadingAnchor),
             label.topAnchor.constraint(equalTo: layoutMarginsGuide.topAnchor),
             label.trailingAnchor.constraint(equalTo: layoutMarginsGuide.trailingAnchor),
             label.bottomAnchor.constraint(equalTo: layoutMarginsGuide.bottomAnchor)

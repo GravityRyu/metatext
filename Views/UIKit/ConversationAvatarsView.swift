@@ -26,6 +26,10 @@ final class ConversationAvatarsView: UIView {
 
                 imageView.contentMode = .scaleAspectFill
                 imageView.clipsToBounds = true
+                imageView.setContentCompressionResistancePriority(.fittingSizeLevel, for: .horizontal)
+                imageView.setContentCompressionResistancePriority(.fittingSizeLevel, for: .vertical)
+                imageView.setContentHuggingPriority(.fittingSizeLevel, for: .horizontal)
+                imageView.setContentHuggingPriority(.fittingSizeLevel, for: .vertical)
                 imageView.setAvatar(accountViewModel.avatarRequest())
 
                 if accountCount == 2 && index == 1

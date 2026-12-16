@@ -2,16 +2,9 @@
 
 import UIKit
 
-class SeparatorConfiguredTableViewCell: UITableViewCell {
-    override func layoutSubviews() {
-        super.layoutSubviews()
-
-        if UIDevice.current.userInterfaceIdiom == .phone {
-            separatorInset.left = 0
-            separatorInset.right = 0
-        } else {
-            separatorInset.left = layoutMargins.left
-            separatorInset.right = layoutMargins.right
-        }
+class ContentCardTableViewCell: UITableViewCell {
+    override func updateConfiguration(using state: UICellConfigurationState) {
+        super.updateConfiguration(using: state)
+        backgroundConfiguration = ContentCardStyle.configuration(for: state)
     }
 }

@@ -87,6 +87,7 @@ private extension AnnouncementView {
         let stackView = UIStackView()
 
         addSubview(stackView)
+        directionalLayoutMargins = ContentCardStyle.margins
         stackView.translatesAutoresizingMaskIntoConstraints = false
         stackView.axis = .vertical
         stackView.spacing = .defaultSpacing
@@ -123,19 +124,23 @@ private extension AnnouncementView {
         reactionsCollectionView.setContentCompressionResistancePriority(.required, for: .vertical)
 
         NSLayoutConstraint.activate([
-            stackView.leadingAnchor.constraint(equalTo: readableContentGuide.leadingAnchor),
-            stackView.topAnchor.constraint(equalTo: readableContentGuide.topAnchor),
-            stackView.trailingAnchor.constraint(equalTo: readableContentGuide.trailingAnchor),
-            stackView.bottomAnchor.constraint(equalTo: readableContentGuide.bottomAnchor),
+            stackView.leadingAnchor.constraint(equalTo: layoutMarginsGuide.leadingAnchor),
+            stackView.topAnchor.constraint(equalTo: layoutMarginsGuide.topAnchor),
+            stackView.trailingAnchor.constraint(equalTo: layoutMarginsGuide.trailingAnchor),
+            stackView.bottomAnchor.constraint(equalTo: layoutMarginsGuide.bottomAnchor),
             reactionButton.widthAnchor.constraint(equalToConstant: .minimumButtonDimension),
             reactionButton.heightAnchor.constraint(equalToConstant: .minimumButtonDimension)
         ])
+
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in
+            view.applyAnnouncementConfiguration()
+        }
     }
 
     func applyAnnouncementConfiguration() {
         let viewModel = announcementConfiguration.viewModel
         let mutableContent = NSMutableAttributedString(attributedString: viewModel.announcement.content.attributed)
-        let contentFont = UIFont.preferredFont(forTextStyle: .callout)
+        let contentFont = UIFont.preferredFont(forTextStyle: .callout, compatibleWith: traitCollection)
         let contentRange = NSRange(location: 0, length: mutableContent.length)
 
         mutableContent.removeAttribute(.font, range: contentRange)

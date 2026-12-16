@@ -33,6 +33,7 @@ struct MuteView: View {
                 }
             }
         }
+        .contentCardForm()
         .alertItem($viewModel.alertItem)
         .onReceive(viewModel.events) {
             switch $0 {

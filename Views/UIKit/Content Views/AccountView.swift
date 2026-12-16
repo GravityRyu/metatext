@@ -16,6 +16,8 @@ final class AccountView: UIView {
     let blockButton = UIButton(type: .system)
     let unblockButton = UIButton(type: .system)
 
+    private let accountActionsStackView = UIStackView()
+    private let noteDivider = UIView()
     private var accountConfiguration: AccountContentConfiguration
 
     init(configuration: AccountContentConfiguration) {
@@ -37,18 +39,30 @@ extension AccountView {
     static func estimatedHeight(width: CGFloat,
                                 account: Account,
                                 configuration: CollectionItem.AccountConfiguration) -> CGFloat {
-        var height = CGFloat.defaultSpacing * 2
+        let margins = ContentCardStyle.margins
+        let bodyWidth = max(1, width - margins.leading - margins.trailing)
+        let actionsWidth: CGFloat
+        switch configuration {
+        case .followRequest:
+            actionsWidth = .minimumButtonDimension * 2 + .compactSpacing + .defaultSpacing
+        case .mute, .block:
+            actionsWidth = bodyWidth / 3
+        default:
+            actionsWidth = 0
+        }
+        let nameWidth = max(1, bodyWidth - ContentCardStyle.avatarDimension - .defaultSpacing - actionsWidth)
+        let nameHeight = account.displayName.height(width: nameWidth, font: .preferredFont(forTextStyle: .headline))
+            + account.acct.height(width: nameWidth, font: .preferredFont(forTextStyle: .subheadline))
             + .compactSpacing
-            + account.displayName.height(width: width, font: .preferredFont(forTextStyle: .headline))
-            + account.acct.height(width: width, font: .preferredFont(forTextStyle: .subheadline))
+        var height = margins.top + margins.bottom + max(nameHeight, ContentCardStyle.avatarDimension)
 
-        if configuration == .withNote {
-            height += .compactSpacing + account.note.attributed.string.height(
-                width: width,
+        if configuration == .withNote && account.note.attributed.length > 0 {
+            height += .defaultSpacing * 2 + .hairline + account.note.attributed.string.height(
+                width: bodyWidth,
                 font: .preferredFont(forTextStyle: .callout))
         }
 
-        return max(height, .avatarDimension + .defaultSpacing * 2)
+        return height
     }
 }
 
@@ -68,54 +82,57 @@ extension AccountView: UIContentView {
 private extension AccountView {
     // swiftlint:disable:next function_body_length
     func initialSetup() {
-        let stackView = UIStackView()
+        let metadataStackView = UIStackView(arrangedSubviews: [displayNameLabel, accountLabel])
+        metadataStackView.axis = .vertical
+        metadataStackView.spacing = .compactSpacing
+
+        let headerStackView = UIStackView(arrangedSubviews: [avatarImageView, metadataStackView, accountActionsStackView])
+        headerStackView.alignment = .center
+        headerStackView.spacing = .defaultSpacing
+
+        let stackView = UIStackView(arrangedSubviews: [headerStackView, noteDivider, noteTextView])
 
         addSubview(stackView)
+        directionalLayoutMargins = ContentCardStyle.margins
         stackView.translatesAutoresizingMaskIntoConstraints = false
+        stackView.axis = .vertical
         stackView.spacing = .defaultSpacing
-        stackView.alignment = .top
 
-        stackView.addArrangedSubview(avatarImageView)
-        avatarImageView.layer.cornerRadius = .avatarDimension / 2
+        avatarImageView.layer.cornerRadius = ContentCardStyle.avatarDimension / 2
         avatarImageView.clipsToBounds = true
 
-        let verticalStackView = UIStackView()
-
-        stackView.addArrangedSubview(verticalStackView)
-        verticalStackView.translatesAutoresizingMaskIntoConstraints = false
-        verticalStackView.axis = .vertical
-        verticalStackView.spacing = .compactSpacing
-        verticalStackView.addArrangedSubview(displayNameLabel)
-        verticalStackView.addArrangedSubview(accountLabel)
-        verticalStackView.addArrangedSubview(noteTextView)
         displayNameLabel.numberOfLines = 0
+        displayNameLabel.lineBreakMode = .byWordWrapping
         displayNameLabel.font = .preferredFont(forTextStyle: .headline)
         displayNameLabel.adjustsFontForContentSizeCategory = true
         accountLabel.numberOfLines = 0
+        accountLabel.lineBreakMode = .byCharWrapping
         accountLabel.font = .preferredFont(forTextStyle: .subheadline)
         accountLabel.adjustsFontForContentSizeCategory = true
         accountLabel.textColor = .secondaryLabel
+        noteDivider.backgroundColor = .separator
         noteTextView.backgroundColor = .clear
         noteTextView.onLinkSelected = { [weak self] url in
             self?.accountConfiguration.viewModel.urlSelected(url)
         }
 
-        let largeTitlePointSize = UIFont.preferredFont(forTextStyle: .largeTitle).pointSize
+        accountActionsStackView.spacing = .compactSpacing
+        accountActionsStackView.alignment = .center
 
-        stackView.addArrangedSubview(acceptFollowRequestButton)
+        accountActionsStackView.addArrangedSubview(acceptFollowRequestButton)
         acceptFollowRequestButton.setImage(
             UIImage(systemName: "checkmark.circle",
-                    withConfiguration: UIImage.SymbolConfiguration(pointSize: largeTitlePointSize)),
+                    withConfiguration: UIImage.SymbolConfiguration(textStyle: .title3)),
             for: .normal)
         acceptFollowRequestButton.setContentHuggingPriority(.required, for: .horizontal)
         acceptFollowRequestButton.addAction(
             UIAction { [weak self] _ in self?.accountConfiguration.viewModel.acceptFollowRequest() },
             for: .touchUpInside)
 
-        stackView.addArrangedSubview(rejectFollowRequestButton)
+        accountActionsStackView.addArrangedSubview(rejectFollowRequestButton)
         rejectFollowRequestButton.setImage(
             UIImage(systemName: "xmark.circle",
-                    withConfiguration: UIImage.SymbolConfiguration(pointSize: largeTitlePointSize)),
+                    withConfiguration: UIImage.SymbolConfiguration(textStyle: .title3)),
             for: .normal)
         rejectFollowRequestButton.tintColor = .systemRed
         rejectFollowRequestButton.setContentHuggingPriority(.required, for: .horizontal)
@@ -123,7 +140,7 @@ private extension AccountView {
             UIAction { [weak self] _ in self?.accountConfiguration.viewModel.rejectFollowRequest() },
             for: .touchUpInside)
 
-        stackView.addArrangedSubview(muteButton)
+        accountActionsStackView.addArrangedSubview(muteButton)
         muteButton.setTitle(NSLocalizedString("account.mute", comment: ""), for: .normal)
         muteButton.titleLabel?.adjustsFontForContentSizeCategory = true
         muteButton.titleLabel?.font = .preferredFont(forTextStyle: .callout)
@@ -132,7 +149,7 @@ private extension AccountView {
             for: .touchUpInside)
         muteButton.isHidden = true
 
-        stackView.addArrangedSubview(unmuteButton)
+        accountActionsStackView.addArrangedSubview(unmuteButton)
         unmuteButton.setTitle(NSLocalizedString("account.unmute", comment: ""), for: .normal)
         unmuteButton.titleLabel?.adjustsFontForContentSizeCategory = true
         unmuteButton.titleLabel?.font = .preferredFont(forTextStyle: .callout)
@@ -141,7 +158,7 @@ private extension AccountView {
             for: .touchUpInside)
         unmuteButton.isHidden = true
 
-        stackView.addArrangedSubview(blockButton)
+        accountActionsStackView.addArrangedSubview(blockButton)
         blockButton.setTitle(NSLocalizedString("account.block", comment: ""), for: .normal)
         blockButton.titleLabel?.adjustsFontForContentSizeCategory = true
         blockButton.titleLabel?.font = .preferredFont(forTextStyle: .callout)
@@ -150,7 +167,7 @@ private extension AccountView {
             for: .touchUpInside)
         blockButton.isHidden = true
 
-        stackView.addArrangedSubview(unblockButton)
+        accountActionsStackView.addArrangedSubview(unblockButton)
         unblockButton.setTitle(NSLocalizedString("account.unblock", comment: ""), for: .normal)
         unblockButton.titleLabel?.adjustsFontForContentSizeCategory = true
         unblockButton.titleLabel?.font = .preferredFont(forTextStyle: .callout)
@@ -159,24 +176,37 @@ private extension AccountView {
             for: .touchUpInside)
         unblockButton.isHidden = true
 
+        let dividerHeight = noteDivider.heightAnchor.constraint(equalToConstant: .hairline)
+        dividerHeight.priority = .justBelowMax
+        let actionWidth = accountActionsStackView.widthAnchor.constraint(
+            lessThanOrEqualTo: headerStackView.widthAnchor, multiplier: 0.5)
+        actionWidth.priority = .defaultHigh
+
+        for case let button as UIButton in accountActionsStackView.arrangedSubviews {
+            button.titleLabel?.numberOfLines = 0
+            button.titleLabel?.lineBreakMode = .byWordWrapping
+            let height = button.heightAnchor.constraint(greaterThanOrEqualToConstant: .minimumButtonDimension)
+            let width = button.widthAnchor.constraint(greaterThanOrEqualToConstant: .minimumButtonDimension)
+            height.priority = .justBelowMax
+            width.priority = .justBelowMax
+            NSLayoutConstraint.activate([height, width])
+        }
+
         NSLayoutConstraint.activate([
-            avatarImageView.widthAnchor.constraint(equalToConstant: .avatarDimension),
-            avatarImageView.heightAnchor.constraint(equalToConstant: .avatarDimension),
-            acceptFollowRequestButton.widthAnchor.constraint(greaterThanOrEqualToConstant: .avatarDimension),
-            acceptFollowRequestButton.heightAnchor.constraint(greaterThanOrEqualToConstant: .avatarDimension),
-            rejectFollowRequestButton.widthAnchor.constraint(greaterThanOrEqualToConstant: .avatarDimension),
-            rejectFollowRequestButton.heightAnchor.constraint(greaterThanOrEqualToConstant: .avatarDimension),
-            muteButton.heightAnchor.constraint(greaterThanOrEqualToConstant: .avatarDimension),
-            unmuteButton.heightAnchor.constraint(greaterThanOrEqualToConstant: .avatarDimension),
-            blockButton.heightAnchor.constraint(greaterThanOrEqualToConstant: .avatarDimension),
-            unblockButton.heightAnchor.constraint(greaterThanOrEqualToConstant: .avatarDimension),
-            stackView.leadingAnchor.constraint(equalTo: readableContentGuide.leadingAnchor),
-            stackView.topAnchor.constraint(equalTo: readableContentGuide.topAnchor),
-            stackView.bottomAnchor.constraint(equalTo: readableContentGuide.bottomAnchor),
-            stackView.trailingAnchor.constraint(equalTo: readableContentGuide.trailingAnchor)
+            avatarImageView.widthAnchor.constraint(equalToConstant: ContentCardStyle.avatarDimension),
+            avatarImageView.heightAnchor.constraint(equalTo: avatarImageView.widthAnchor),
+            dividerHeight,
+            actionWidth,
+            stackView.leadingAnchor.constraint(equalTo: layoutMarginsGuide.leadingAnchor),
+            stackView.topAnchor.constraint(equalTo: layoutMarginsGuide.topAnchor),
+            stackView.bottomAnchor.constraint(equalTo: layoutMarginsGuide.bottomAnchor),
+            stackView.trailingAnchor.constraint(equalTo: layoutMarginsGuide.trailingAnchor)
         ])
 
         isAccessibilityElement = true
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in
+            view.applyAccountConfiguration()
+        }
     }
 
     // swiftlint:disable:next function_body_length cyclomatic_complexity
@@ -197,8 +227,8 @@ private extension AccountView {
 
         accountLabel.text = viewModel.accountName
 
-        if viewModel.configuration == .withNote {
-            let noteFont = UIFont.preferredFont(forTextStyle: .callout)
+        if viewModel.configuration == .withNote && viewModel.note.length > 0 {
+            let noteFont = UIFont.preferredFont(forTextStyle: .callout, compatibleWith: traitCollection)
             let mutableNote = NSMutableAttributedString(attributedString: viewModel.note)
             let noteRange = NSRange(location: 0, length: mutableNote.length)
 
@@ -215,30 +245,20 @@ private extension AccountView {
         } else {
             noteTextView.isHidden = true
         }
+        noteDivider.isHidden = noteTextView.isHidden
 
         let isFollowRequest = viewModel.configuration == .followRequest
 
         acceptFollowRequestButton.isHidden = !isFollowRequest
         rejectFollowRequestButton.isHidden = !isFollowRequest
 
-        if let relationship = viewModel.relationship {
-            if viewModel.configuration == .mute {
-                muteButton.isHidden = relationship.muting
-                unmuteButton.isHidden = !relationship.muting
-                blockButton.isHidden = true
-                unblockButton.isHidden = true
-            } else if viewModel.configuration == .block {
-                muteButton.isHidden = true
-                unmuteButton.isHidden = true
-                blockButton.isHidden = relationship.blocking
-                unblockButton.isHidden = !relationship.blocking
-            }
-        } else {
-            muteButton.isHidden = true
-            unmuteButton.isHidden = true
-            blockButton.isHidden = true
-            unblockButton.isHidden = true
-        }
+        let canMute = viewModel.configuration == .mute
+        let canBlock = viewModel.configuration == .block
+        muteButton.isHidden = !canMute || viewModel.relationship?.muting != false
+        unmuteButton.isHidden = !canMute || viewModel.relationship?.muting != true
+        blockButton.isHidden = !canBlock || viewModel.relationship?.blocking != false
+        unblockButton.isHidden = !canBlock || viewModel.relationship?.blocking != true
+        accountActionsStackView.isHidden = accountActionsStackView.arrangedSubviews.allSatisfy(\.isHidden)
 
         let accessibilityAttributedLabel = NSMutableAttributedString(string: "")
 

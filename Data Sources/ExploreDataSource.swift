@@ -9,6 +9,7 @@ final class ExploreDataSource: UICollectionViewDiffableDataSource<ExploreViewMod
     private let updateQueue =
         DispatchQueue(label: "com.metabolist.metatext.explore-data-source.update-queue")
     private weak var collectionView: UICollectionView?
+    private var presentedInstance: Instance?
     private var cancellables = Set<AnyCancellable>()
 
     init(collectionView: UICollectionView, viewModel: ExploreViewModel) {
@@ -23,8 +24,9 @@ final class ExploreDataSource: UICollectionViewDiffableDataSource<ExploreViewMod
         }
 
         let itemRegistration = UICollectionView.CellRegistration
-        <SeparatorConfiguredCollectionViewListCell, ExploreViewModel.Item> {
+        <ContentCardCollectionViewListCell, ExploreViewModel.Item> {
             var configuration = $0.defaultContentConfiguration()
+            configuration.directionalLayoutMargins = ContentCardStyle.margins
 
             switch $2 {
             case .profileDirectory:
@@ -67,6 +69,13 @@ final class ExploreDataSource: UICollectionViewDiffableDataSource<ExploreViewMod
         viewModel.$trends.combineLatest(viewModel.$instanceViewModel)
             .sink { [weak self] in self?.update(tags: $0, instanceViewModel: $1) }
             .store(in: &cancellables)
+
+        viewModel.$loading.removeDuplicates().dropFirst().filter { !$0 }
+            .sink { [weak self, weak viewModel] _ in
+                guard let viewModel else { return }
+                self?.update(tags: viewModel.trends, instanceViewModel: viewModel.instanceViewModel, refreshInstance: true)
+            }
+            .store(in: &cancellables)
     }
 
     override func apply(_ snapshot: NSDiffableDataSourceSnapshot<ExploreViewModel.Section, ExploreViewModel.Item>,
@@ -79,7 +88,7 @@ final class ExploreDataSource: UICollectionViewDiffableDataSource<ExploreViewMod
 }
 
 private extension ExploreDataSource {
-    func update(tags: [Tag], instanceViewModel: InstanceViewModel?) {
+    func update(tags: [Tag], instanceViewModel: InstanceViewModel?, refreshInstance: Bool = false) {
         var newsnapshot = NSDiffableDataSourceSnapshot<ExploreViewModel.Section, ExploreViewModel.Item>()
 
         if !tags.isEmpty {
@@ -87,14 +96,20 @@ private extension ExploreDataSource {
             newsnapshot.appendItems(tags.map(ExploreViewModel.Item.tag), toSection: .trending)
         }
 
-        if let instanceViewModel = instanceViewModel {
+        let instance = instanceViewModel?.instance
+        if let instance {
             newsnapshot.appendSections([.instance])
             newsnapshot.appendItems([.instance], toSection: .instance)
 
-            if instanceViewModel.instance.canShowProfileDirectory {
+            if presentedInstance != nil, refreshInstance || presentedInstance != instance {
+                newsnapshot.reconfigureItems([.instance])
+            }
+
+            if instance.canShowProfileDirectory {
                 newsnapshot.appendItems([.profileDirectory], toSection: .instance)
             }
         }
+        presentedInstance = instance
 
         let wasEmpty = self.snapshot().itemIdentifiers.isEmpty
         let contentOffset = collectionView?.contentOffset

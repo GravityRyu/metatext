@@ -42,6 +42,7 @@ struct ListsView: View {
                 }
             }
         }
+        .contentCardForm()
         .navigationTitle(Text("secondary-navigation.lists"))
         .toolbar {
             ToolbarItem(placement: ToolbarItemPlacement.navigationBarTrailing) {

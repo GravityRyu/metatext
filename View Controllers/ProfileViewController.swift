@@ -22,7 +22,6 @@ final class ProfileViewController: TableViewController {
         super.init(
             viewModel: viewModel,
             rootViewModel: rootViewModel,
-            showsStatusCards: true,
             parentNavigationController: parentNavigationController)
     }
 

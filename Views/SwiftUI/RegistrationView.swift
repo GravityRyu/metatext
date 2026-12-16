@@ -49,6 +49,7 @@ struct RegistrationView: View {
             }
             .frame(maxWidth: .infinity, alignment: .center)
         }
+        .contentCardForm()
         .alertItem($viewModel.alertItem)
         .sheet(item: $presentURL) { SafariView(url: $0).edgesIgnoringSafeArea(.all) }
     }

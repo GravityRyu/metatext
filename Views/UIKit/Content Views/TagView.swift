@@ -8,6 +8,9 @@ final class TagView: UIView {
     private let nameLabel = UILabel()
     private let accountsLabel = UILabel()
     private let usesLabel = UILabel()
+    private let stackView = UIStackView()
+    private let usageStackView = UIStackView()
+    private let usageSpacer = UIView()
     private let lineChartView = UIHostingConfiguration { TagUsageChart(values: []) }
         .margins(.all, 0)
         .makeContentView()
@@ -50,9 +53,8 @@ extension TagView: UIContentView {
 
 private extension TagView {
     func initialSetup() {
-        let stackView = UIStackView()
-
         addSubview(stackView)
+        directionalLayoutMargins = ContentCardStyle.margins
         stackView.translatesAutoresizingMaskIntoConstraints = false
         stackView.spacing = .defaultSpacing
 
@@ -65,32 +67,52 @@ private extension TagView {
         verticalStackView.addArrangedSubview(nameLabel)
         nameLabel.adjustsFontForContentSizeCategory = true
         nameLabel.font = .preferredFont(forTextStyle: .headline)
+        nameLabel.numberOfLines = 0
+        nameLabel.lineBreakMode = .byCharWrapping
 
         verticalStackView.addArrangedSubview(accountsLabel)
         accountsLabel.adjustsFontForContentSizeCategory = true
         accountsLabel.font = .preferredFont(forTextStyle: .subheadline)
         accountsLabel.textColor = .secondaryLabel
+        accountsLabel.numberOfLines = 0
 
-        stackView.addArrangedSubview(UIView())
-
-        stackView.addArrangedSubview(usesLabel)
+        stackView.addArrangedSubview(usageStackView)
+        usageStackView.spacing = .defaultSpacing
+        usageStackView.alignment = .center
+        usageStackView.addArrangedSubview(usesLabel)
         usesLabel.adjustsFontForContentSizeCategory = true
-        usesLabel.font = .preferredFont(forTextStyle: .largeTitle)
-        usesLabel.setContentHuggingPriority(.required, for: .vertical)
+        usesLabel.font = .preferredFont(forTextStyle: .title2)
+        usesLabel.setContentHuggingPriority(.required, for: .horizontal)
+        usesLabel.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
 
-        stackView.addArrangedSubview(lineChartView)
+        usageStackView.addArrangedSubview(lineChartView)
+        usageStackView.addArrangedSubview(usageSpacer)
 
         let chartAspectRatio = lineChartView.widthAnchor.constraint(equalTo: lineChartView.heightAnchor, multiplier: 16 / 9)
         chartAspectRatio.priority = .justBelowMax
+        let chartHeight = lineChartView.heightAnchor.constraint(equalToConstant: 28)
+        chartHeight.priority = .justBelowMax
 
         NSLayoutConstraint.activate([
-            stackView.leadingAnchor.constraint(equalTo: readableContentGuide.leadingAnchor),
-            stackView.topAnchor.constraint(equalTo: readableContentGuide.topAnchor),
-            stackView.trailingAnchor.constraint(equalTo: readableContentGuide.trailingAnchor),
-            stackView.bottomAnchor.constraint(equalTo: readableContentGuide.bottomAnchor),
-            lineChartView.heightAnchor.constraint(equalTo: usesLabel.heightAnchor),
+            stackView.leadingAnchor.constraint(equalTo: layoutMarginsGuide.leadingAnchor),
+            stackView.topAnchor.constraint(equalTo: layoutMarginsGuide.topAnchor),
+            stackView.trailingAnchor.constraint(equalTo: layoutMarginsGuide.trailingAnchor),
+            stackView.bottomAnchor.constraint(equalTo: layoutMarginsGuide.bottomAnchor),
+            chartHeight,
             chartAspectRatio
         ])
+
+        updateLayout()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in
+            view.updateLayout()
+        }
+    }
+
+    func updateLayout() {
+        let isAccessibilitySize = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        stackView.axis = isAccessibilitySize ? .vertical : .horizontal
+        stackView.alignment = isAccessibilitySize ? .fill : .center
+        usageSpacer.isHidden = !isAccessibilitySize
     }
 
     func applyTagConfiguration() {
@@ -124,6 +146,7 @@ private extension TagView {
         let usageHistory = Array(viewModel.usageHistory.reversed())
 
         lineChartView.isHidden = usageHistory.isEmpty
+        usageStackView.isHidden = usesLabel.isHidden && lineChartView.isHidden
         if !usageHistory.isEmpty {
             lineChartView.configuration = UIHostingConfiguration { TagUsageChart(values: usageHistory) }
                 .margins(.all, 0)

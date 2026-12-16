@@ -10,9 +10,10 @@ final class NotificationView: UIView {
     private let avatarButton = UIButton()
     private let typeLabel = AnimatedAttachmentLabel()
     private let timeLabel = UILabel()
-    private let displayNameLabel = AnimatedAttachmentLabel()
-    private let accountLabel = UILabel()
+    private let accountLabel = AnimatedAttachmentLabel()
     private let statusBodyView = StatusBodyView()
+    private let metadataTimeStackView = UIStackView()
+    private let bodyDivider = UIView()
     private var notificationConfiguration: NotificationContentConfiguration
 
     init(configuration: NotificationContentConfiguration) {
@@ -35,22 +36,22 @@ extension NotificationView {
                                 identityContext: IdentityContext,
                                 notification: MastodonNotification,
                                 configuration: CollectionItem.StatusConfiguration?) -> CGFloat {
-        let bodyWidth = width - .defaultSpacing - .avatarDimension
-
-        var height = CGFloat.defaultSpacing * 2
-            + UIFont.preferredFont(forTextStyle: .headline).lineHeight
-            + .compactSpacing
+        let margins = ContentCardStyle.margins
+        let headlineHeight = UIFont.preferredFont(forTextStyle: .headline).lineHeight
+        let metadataHeight = UIFont.preferredFont(forTextStyle: .subheadline).lineHeight
+        var height = margins.top + margins.bottom
+            + max(ContentCardStyle.avatarDimension, headlineHeight + .compactSpacing + metadataHeight)
 
         if let status = notification.status {
-            height += StatusBodyView.estimatedHeight(
-                width: bodyWidth,
+            let bodyHeight = StatusBodyView.estimatedHeight(
+                width: max(1, width - margins.leading - margins.trailing),
                 identityContext: identityContext,
                 status: status,
-                configuration: configuration ?? .default)
-        } else {
-            height += UIFont.preferredFont(forTextStyle: .headline).lineHeight
-                + .compactSpacing
-                + UIFont.preferredFont(forTextStyle: .subheadline).lineHeight
+                configuration: configuration ?? .default,
+                isReadOnlyPreview: true)
+            if bodyHeight > 0 {
+                height += .defaultSpacing * 2 + .hairline + bodyHeight
+            }
         }
 
         return height
@@ -73,45 +74,34 @@ extension NotificationView: UIContentView {
 private extension NotificationView {
     // swiftlint:disable function_body_length
     func initialSetup() {
-        let containerStackView = UIStackView()
-        let sideStackView = UIStackView()
-        let typeTimeStackView = UIStackView()
-        let mainStackView = UIStackView()
+        let eventStackView = UIStackView(arrangedSubviews: [iconImageView, typeLabel])
+        eventStackView.alignment = .top
+        eventStackView.spacing = .compactSpacing
+
+        let metadataStackView = UIStackView(arrangedSubviews: [eventStackView, accountLabel])
+        metadataStackView.axis = .vertical
+        metadataStackView.spacing = .compactSpacing
+        metadataTimeStackView.spacing = .defaultSpacing
+        metadataTimeStackView.addArrangedSubview(metadataStackView)
+        metadataTimeStackView.addArrangedSubview(timeLabel)
+
+        let headerStackView = UIStackView(arrangedSubviews: [avatarImageView, metadataTimeStackView])
+        headerStackView.alignment = .center
+        headerStackView.spacing = .defaultSpacing
+        let containerStackView = UIStackView(arrangedSubviews: [headerStackView, bodyDivider, statusBodyView])
 
         addSubview(containerStackView)
+        directionalLayoutMargins = ContentCardStyle.margins
         containerStackView.translatesAutoresizingMaskIntoConstraints = false
+        containerStackView.axis = .vertical
         containerStackView.spacing = .defaultSpacing
-        containerStackView.alignment = .top
-
-        sideStackView.axis = .vertical
-        sideStackView.alignment = .trailing
-        sideStackView.spacing = .compactSpacing
-        sideStackView.addArrangedSubview(iconImageView)
-        sideStackView.addArrangedSubview(avatarImageView)
-        containerStackView.addArrangedSubview(sideStackView)
-
-        typeTimeStackView.spacing = .compactSpacing
-        typeTimeStackView.alignment = .top
-
-        mainStackView.axis = .vertical
-        mainStackView.spacing = .compactSpacing
-        typeTimeStackView.addArrangedSubview(typeLabel)
-        typeTimeStackView.addArrangedSubview(timeLabel)
-        mainStackView.addArrangedSubview(typeTimeStackView)
-        mainStackView.addArrangedSubview(statusBodyView)
-        mainStackView.addArrangedSubview(displayNameLabel)
-        mainStackView.addArrangedSubview(accountLabel)
-        containerStackView.addArrangedSubview(mainStackView)
 
         iconImageView.contentMode = .scaleAspectFit
         iconImageView.setContentHuggingPriority(.required, for: .horizontal)
+        iconImageView.setContentCompressionResistancePriority(.required, for: .horizontal)
 
-        avatarImageView.layer.cornerRadius = .avatarDimension / 2
+        avatarImageView.layer.cornerRadius = ContentCardStyle.avatarDimension / 2
         avatarImageView.clipsToBounds = true
-
-        let avatarHeightConstraint = avatarImageView.heightAnchor.constraint(equalToConstant: .avatarDimension)
-
-        avatarHeightConstraint.priority = .justBelowMax
 
         avatarButton.translatesAutoresizingMaskIntoConstraints = false
         avatarImageView.addSubview(avatarButton)
@@ -125,34 +115,35 @@ private extension NotificationView {
         typeLabel.font = .preferredFont(forTextStyle: .headline)
         typeLabel.adjustsFontForContentSizeCategory = true
         typeLabel.numberOfLines = 0
+        typeLabel.lineBreakMode = .byWordWrapping
 
         timeLabel.font = .preferredFont(forTextStyle: .subheadline)
         timeLabel.adjustsFontForContentSizeCategory = true
         timeLabel.textColor = .secondaryLabel
-        timeLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        timeLabel.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
         timeLabel.setContentHuggingPriority(.required, for: .horizontal)
 
-        statusBodyView.alpha = 0.5
+        bodyDivider.backgroundColor = .separator
+        statusBodyView.isReadOnlyPreview = true
         statusBodyView.isUserInteractionEnabled = false
-
-        displayNameLabel.font = .preferredFont(forTextStyle: .headline)
-        displayNameLabel.adjustsFontForContentSizeCategory = true
-        displayNameLabel.numberOfLines = 0
 
         accountLabel.font = .preferredFont(forTextStyle: .subheadline)
         accountLabel.adjustsFontForContentSizeCategory = true
         accountLabel.textColor = .secondaryLabel
         accountLabel.numberOfLines = 0
+        accountLabel.lineBreakMode = .byCharWrapping
+
+        let dividerHeight = bodyDivider.heightAnchor.constraint(equalToConstant: .hairline)
+        dividerHeight.priority = .justBelowMax
 
         NSLayoutConstraint.activate([
-            containerStackView.leadingAnchor.constraint(equalTo: readableContentGuide.leadingAnchor),
-            containerStackView.topAnchor.constraint(equalTo: readableContentGuide.topAnchor),
-            containerStackView.trailingAnchor.constraint(equalTo: readableContentGuide.trailingAnchor),
-            containerStackView.bottomAnchor.constraint(equalTo: readableContentGuide.bottomAnchor),
-            avatarImageView.widthAnchor.constraint(equalToConstant: .avatarDimension),
-            avatarHeightConstraint,
-            sideStackView.widthAnchor.constraint(equalToConstant: .avatarDimension),
-            iconImageView.centerYAnchor.constraint(equalTo: typeLabel.centerYAnchor),
+            containerStackView.leadingAnchor.constraint(equalTo: layoutMarginsGuide.leadingAnchor),
+            containerStackView.topAnchor.constraint(equalTo: layoutMarginsGuide.topAnchor),
+            containerStackView.trailingAnchor.constraint(equalTo: layoutMarginsGuide.trailingAnchor),
+            containerStackView.bottomAnchor.constraint(equalTo: layoutMarginsGuide.bottomAnchor),
+            avatarImageView.widthAnchor.constraint(equalToConstant: ContentCardStyle.avatarDimension),
+            avatarImageView.heightAnchor.constraint(equalTo: avatarImageView.widthAnchor),
+            dividerHeight,
             avatarButton.leadingAnchor.constraint(equalTo: avatarImageView.leadingAnchor),
             avatarButton.topAnchor.constraint(equalTo: avatarImageView.topAnchor),
             avatarButton.bottomAnchor.constraint(equalTo: avatarImageView.bottomAnchor),
@@ -160,88 +151,118 @@ private extension NotificationView {
         ])
 
         isAccessibilityElement = true
+        updateHeaderLayout()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in
+            view.updateHeaderLayout()
+            view.applyNotificationConfiguration()
+        }
+    }
+
+    func updateHeaderLayout() {
+        let isAccessibilitySize = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        metadataTimeStackView.axis = isAccessibilitySize ? .vertical : .horizontal
+        metadataTimeStackView.alignment = isAccessibilitySize ? .fill : .top
+        typeLabel.font = .preferredFont(forTextStyle: .headline, compatibleWith: traitCollection)
+        accountLabel.font = .preferredFont(forTextStyle: .subheadline, compatibleWith: traitCollection)
+        timeLabel.numberOfLines = isAccessibilitySize ? 0 : 1
+        timeLabel.textAlignment = .natural
     }
 
     func applyNotificationConfiguration() {
         let viewModel = notificationConfiguration.viewModel
+        let account = viewModel.accountViewModel
+        let includesNameInEvent: Bool
 
-        avatarImageView.setAvatar(viewModel.accountViewModel.avatarRequest())
+        avatarImageView.setAvatar(account.avatarRequest())
+        iconImageView.tintColor = .secondaryLabel
 
         switch viewModel.type {
         case .follow:
             typeLabel.attributedText = "notifications.followed-you-%@".localizedBolding(
-                displayName: viewModel.accountViewModel.displayName,
-                emojis: viewModel.accountViewModel.emojis,
+                displayName: account.displayName,
+                emojis: account.emojis,
                 label: typeLabel,
                 identityContext: viewModel.identityContext)
-            iconImageView.tintColor = nil
+            includesNameInEvent = true
         case .reblog:
             typeLabel.attributedText = "notifications.reblogged-your-status-%@".localizedBolding(
-                displayName: viewModel.accountViewModel.displayName,
-                emojis: viewModel.accountViewModel.emojis,
+                displayName: account.displayName,
+                emojis: account.emojis,
                 label: typeLabel,
                 identityContext: viewModel.identityContext)
             iconImageView.tintColor = .systemGreen
+            includesNameInEvent = true
         case .favourite:
             typeLabel.attributedText = "notifications.favourited-your-status-%@".localizedBolding(
-                displayName: viewModel.accountViewModel.displayName,
-                emojis: viewModel.accountViewModel.emojis,
+                displayName: account.displayName,
+                emojis: account.emojis,
                 label: typeLabel,
                 identityContext: viewModel.identityContext)
             iconImageView.tintColor = .systemYellow
+            includesNameInEvent = true
         case .poll:
             typeLabel.text = NSLocalizedString(
-                viewModel.accountViewModel.isSelf
+                account.isSelf
                     ? "notifications.your-poll-ended"
                     : "notifications.poll-ended",
                 comment: "")
-            iconImageView.tintColor = nil
-        default:
-            typeLabel.attributedText = "notifications.unknown-%@".localizedBolding(
-                displayName: viewModel.accountViewModel.displayName,
-                emojis: viewModel.accountViewModel.emojis,
+            includesNameInEvent = false
+        case .followRequest:
+            typeLabel.text = NSLocalizedString("preferences.notification-types.follow-request", comment: "")
+            includesNameInEvent = false
+        case .mention:
+            typeLabel.text = NSLocalizedString("preferences.notification-types.mention", comment: "")
+            includesNameInEvent = false
+        case .status:
+            typeLabel.attributedText = "notification.status-%@".localizedBolding(
+                displayName: account.displayName,
+                emojis: account.emojis,
                 label: typeLabel,
                 identityContext: viewModel.identityContext)
-            iconImageView.tintColor = nil
+            includesNameInEvent = true
+        case .unknown:
+            typeLabel.attributedText = "notifications.unknown-%@".localizedBolding(
+                displayName: account.displayName,
+                emojis: account.emojis,
+                label: typeLabel,
+                identityContext: viewModel.identityContext)
+            includesNameInEvent = true
         }
 
-        if viewModel.statusViewModel == nil {
-            let mutableDisplayName = NSMutableAttributedString(string: viewModel.accountViewModel.displayName)
-
-            mutableDisplayName.insert(emojis: viewModel.accountViewModel.emojis,
-                                      view: displayNameLabel,
-                                      identityContext: viewModel.identityContext)
-            mutableDisplayName.resizeAttachments(toLineHeight: displayNameLabel.font.lineHeight)
-            displayNameLabel.attributedText = mutableDisplayName
-            accountLabel.text = viewModel.accountViewModel.accountName
-            statusBodyView.isHidden = true
-            displayNameLabel.isHidden = false
-            accountLabel.isHidden = false
+        if includesNameInEvent || account.displayName == account.accountName {
+            accountLabel.text = account.accountName
         } else {
-            statusBodyView.viewModel = viewModel.statusViewModel
-            statusBodyView.isHidden = false
-            displayNameLabel.isHidden = true
-            accountLabel.isHidden = true
+            let metadata = NSMutableAttributedString(string: account.displayName)
+            metadata.appendWithSeparator(account.accountName)
+            metadata.insert(emojis: account.emojis, view: accountLabel, identityContext: viewModel.identityContext)
+            metadata.resizeAttachments(toLineHeight: accountLabel.font.lineHeight)
+            accountLabel.attributedText = metadata
         }
+        statusBodyView.viewModel = viewModel.statusViewModel
+        statusBodyView.isHidden = !statusBodyView.hasPreviewContent
+        bodyDivider.isHidden = statusBodyView.isHidden
 
         timeLabel.text = viewModel.time
+        timeLabel.isHidden = timeLabel.text == nil
         timeLabel.accessibilityLabel = viewModel.accessibilityTime
 
         iconImageView.image = UIImage(
             systemName: viewModel.type.systemImageName,
-            withConfiguration: UIImage.SymbolConfiguration(scale: .medium))
+            withConfiguration: UIImage.SymbolConfiguration(textStyle: .subheadline))
 
-        let accessibilityAttributedLabel = NSMutableAttributedString(string: "")
+        let accessibilityAttributedLabel = typeLabel.attributedText.map(NSMutableAttributedString.init(attributedString:))
+            ?? NSMutableAttributedString(string: typeLabel.text ?? "")
 
-        if let typeText = typeLabel.attributedText {
-            accessibilityAttributedLabel.appendWithSeparator(typeText)
+        if let accountText = accountLabel.attributedText {
+            accessibilityAttributedLabel.appendWithSeparator(accountText)
+        } else if let accountText = accountLabel.text {
+            accessibilityAttributedLabel.appendWithSeparator(accountText)
         }
 
         if !statusBodyView.isHidden,
-           let statusBodyAccessibilityAttributedLabel = statusBodyView.accessibilityAttributedLabel {
+           let statusBodyAccessibilityAttributedLabel = statusBodyView.accessibilityAttributedLabel,
+           statusBodyAccessibilityAttributedLabel.length > 0 {
             accessibilityAttributedLabel.appendWithSeparator(statusBodyAccessibilityAttributedLabel)
-        } else if !accountLabel.isHidden, let accountText = accountLabel.text {
-            accessibilityAttributedLabel.appendWithSeparator(accountText)
         }
 
         if let accessibilityTime = viewModel.accessibilityTime {

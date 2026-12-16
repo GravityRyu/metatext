@@ -63,6 +63,7 @@ struct AboutView: View {
                 }
             }
         }
+        .contentCardForm()
         .navigationTitle("about")
     }
 }

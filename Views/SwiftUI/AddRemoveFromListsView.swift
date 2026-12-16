@@ -28,10 +28,14 @@ struct AddRemoveFromListsView: View {
                     }
                     .accessibility(addTraits: viewModel.listIdsWithAccount.contains(list.id) ? [.isSelected] : [])
                 }
+                .listStyle(.insetGrouped)
+                .scrollContentBackground(.hidden)
             } else {
                 ProgressView()
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentCardPageBackground()
         .onAppear(perform: viewModel.refreshLists)
         .onAppear(perform: viewModel.fetchListsWithAccount)
         .navigationTitle(Text("secondary-navigation.lists"))

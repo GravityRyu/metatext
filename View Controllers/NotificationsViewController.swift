@@ -6,7 +6,7 @@ import UIKit
 import ViewModels
 
 final class NotificationsViewController: UIPageViewController {
-    private let segmentedControl = UISegmentedControl(items: [
+    private let segmentedControl = NavigationSegmentedControl(items: [
         NSLocalizedString("notifications.all", comment: ""),
         NSLocalizedString("notifications.mentions", comment: "")
     ])

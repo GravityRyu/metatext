@@ -31,6 +31,7 @@ private extension ReportHeaderView {
     func initialSetup() {
         let stackView = UIStackView()
 
+        ContentCardStyle.installBackground(in: self)
         addSubview(stackView)
         stackView.translatesAutoresizingMaskIntoConstraints = false
         stackView.axis = .vertical
@@ -47,6 +48,7 @@ private extension ReportHeaderView {
         stackView.addArrangedSubview(textView)
         textView.adjustsFontForContentSizeCategory = true
         textView.font = .preferredFont(forTextStyle: .body)
+        textView.backgroundColor = .tertiarySystemFill
         textView.layer.borderWidth = .hairline
         textView.layer.borderColor = UIColor.separator.cgColor
         textView.layer.cornerRadius = .defaultCornerRadius
@@ -103,10 +105,10 @@ private extension ReportHeaderView {
         }
 
         NSLayoutConstraint.activate([
-            stackView.leadingAnchor.constraint(equalTo: readableContentGuide.leadingAnchor),
-            stackView.topAnchor.constraint(equalTo: readableContentGuide.topAnchor),
-            stackView.trailingAnchor.constraint(equalTo: readableContentGuide.trailingAnchor),
-            stackView.bottomAnchor.constraint(equalTo: readableContentGuide.bottomAnchor),
+            stackView.leadingAnchor.constraint(equalTo: layoutMarginsGuide.leadingAnchor),
+            stackView.topAnchor.constraint(equalTo: layoutMarginsGuide.topAnchor),
+            stackView.trailingAnchor.constraint(equalTo: layoutMarginsGuide.trailingAnchor),
+            stackView.bottomAnchor.constraint(equalTo: layoutMarginsGuide.bottomAnchor),
             textView.heightAnchor.constraint(equalToConstant: .minimumButtonDimension * 2)
         ])
     }

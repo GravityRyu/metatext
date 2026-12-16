@@ -40,23 +40,20 @@ class TableViewController: UITableViewController {
     private var needsInitialScrollPosition = true
     private var pendingInitialAnchor: (anchor: ScrollAnchor, adjustBottomInset: Bool)?
     private var deferredHeaderSizing = false
-    private let showsStatusCards: Bool
     private var threadBottomInset: CGFloat = 0
     private weak var parentNavigationController: UINavigationController?
 
     var preservesActiveScroll: Bool { false }
 
     private lazy var dataSource: TableViewDataSource = {
-        .init(tableView: tableView, viewModel: viewModel, showsStatusCards: showsStatusCards)
+        .init(tableView: tableView, viewModel: viewModel)
     }()
 
     init(viewModel: CollectionViewModel,
          rootViewModel: RootViewModel? = nil,
-         showsStatusCards: Bool = false,
          parentNavigationController: UINavigationController? = nil) {
         self.viewModel = viewModel
         self.rootViewModel = rootViewModel
-        self.showsStatusCards = showsStatusCards
         self.parentNavigationController = parentNavigationController
 
         super.init(style: .plain)
@@ -78,9 +75,8 @@ class TableViewController: UITableViewController {
         tableView.isAccessibilityElement = false
         tableView.shouldGroupAccessibilityChildren = true
 
-        if showsStatusCards {
-            tableView.backgroundColor = StatusTableViewCell.cardPageBackground
-        }
+        tableView.backgroundColor = ContentCardStyle.pageBackground
+        tableView.separatorStyle = .none
 
         if viewModel.canRefresh {
             refreshControl = UIRefreshControl()
@@ -204,10 +200,10 @@ class TableViewController: UITableViewController {
     override func tableView(_ tableView: UITableView, estimatedHeightForRowAt indexPath: IndexPath) -> CGFloat {
         guard let item = dataSource.itemIdentifier(for: indexPath) else { return UITableView.automaticDimension }
 
-        return cellHeightCaches[tableView.frame.width]?[item]
-            ?? item.estimatedHeight(width: tableView.readableContentGuide.layoutFrame.width,
-                                    identityContext: viewModel.identityContext,
-                                    statusCardWidth: showsStatusCards ? tableView.bounds.width : nil)
+        if let height = cellHeightCaches[tableView.frame.width]?[item] { return height }
+        if viewModel is ReportViewModel { return UITableView.automaticDimension }
+
+        return item.estimatedHeight(width: tableView.bounds.width, identityContext: viewModel.identityContext)
     }
 
     override func tableView(_ tableView: UITableView, shouldHighlightRowAt indexPath: IndexPath) -> Bool {

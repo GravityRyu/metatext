@@ -32,7 +32,9 @@ extension LoadMoreView {
         Notification.Name("com.metabolist.metatext.load-more-view.accessibility-custom-action")
 
     static var estimatedHeight: CGFloat {
-        .defaultSpacing * 2 + UIFont.preferredFont(forTextStyle: .title2).lineHeight
+        let margins = ContentCardStyle.margins
+        return max(.minimumButtonDimension * 2,
+                   margins.top + UIFont.preferredFont(forTextStyle: .title2).lineHeight + margins.bottom)
     }
 
     func directionChanged(up: Bool) {
@@ -73,6 +75,8 @@ private extension LoadMoreView {
 
     // swiftlint:disable:next function_body_length
     func initialSetup() {
+        directionalLayoutMargins = ContentCardStyle.margins
+
         for arrowImageView in [leadingArrowImageView, trailingArrowImageView] {
             addSubview(arrowImageView)
             arrowImageView.translatesAutoresizingMaskIntoConstraints = false
@@ -87,6 +91,7 @@ private extension LoadMoreView {
         addSubview(label)
         label.translatesAutoresizingMaskIntoConstraints = false
         label.textAlignment = .center
+        label.numberOfLines = 0
         label.font = .preferredFont(forTextStyle: .title2)
         label.adjustsFontForContentSizeCategory = true
         label.textColor = label.tintColor
@@ -97,20 +102,23 @@ private extension LoadMoreView {
         activityIndicatorView.translatesAutoresizingMaskIntoConstraints = false
         activityIndicatorView.hidesWhenStopped = true
 
+        let margins = layoutMarginsGuide
+        let minimumHeight = heightAnchor.constraint(greaterThanOrEqualToConstant: .minimumButtonDimension * 2)
+        minimumHeight.priority = .justBelowMax
         NSLayoutConstraint.activate([
-            heightAnchor.constraint(greaterThanOrEqualToConstant: .minimumButtonDimension * 2),
-            leadingArrowImageView.leadingAnchor.constraint(equalTo: readableContentGuide.leadingAnchor),
-            leadingArrowImageView.topAnchor.constraint(greaterThanOrEqualTo: readableContentGuide.topAnchor),
-            leadingArrowImageView.bottomAnchor.constraint(greaterThanOrEqualTo: readableContentGuide.bottomAnchor),
+            minimumHeight,
+            leadingArrowImageView.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
+            leadingArrowImageView.topAnchor.constraint(greaterThanOrEqualTo: margins.topAnchor),
+            leadingArrowImageView.bottomAnchor.constraint(lessThanOrEqualTo: margins.bottomAnchor),
             leadingArrowImageView.centerYAnchor.constraint(equalTo: centerYAnchor),
             label.leadingAnchor.constraint(equalTo: leadingArrowImageView.trailingAnchor),
-            label.topAnchor.constraint(greaterThanOrEqualTo: readableContentGuide.topAnchor),
-            label.bottomAnchor.constraint(greaterThanOrEqualTo: readableContentGuide.bottomAnchor),
+            label.topAnchor.constraint(greaterThanOrEqualTo: margins.topAnchor),
+            label.bottomAnchor.constraint(lessThanOrEqualTo: margins.bottomAnchor),
             label.trailingAnchor.constraint(equalTo: trailingArrowImageView.leadingAnchor),
             label.centerYAnchor.constraint(equalTo: centerYAnchor),
-            trailingArrowImageView.topAnchor.constraint(greaterThanOrEqualTo: readableContentGuide.topAnchor),
-            trailingArrowImageView.bottomAnchor.constraint(greaterThanOrEqualTo: readableContentGuide.bottomAnchor),
-            trailingArrowImageView.trailingAnchor.constraint(equalTo: readableContentGuide.trailingAnchor),
+            trailingArrowImageView.topAnchor.constraint(greaterThanOrEqualTo: margins.topAnchor),
+            trailingArrowImageView.bottomAnchor.constraint(lessThanOrEqualTo: margins.bottomAnchor),
+            trailingArrowImageView.trailingAnchor.constraint(equalTo: margins.trailingAnchor),
             trailingArrowImageView.centerYAnchor.constraint(equalTo: centerYAnchor),
             activityIndicatorView.centerXAnchor.constraint(equalTo: centerXAnchor),
             activityIndicatorView.centerYAnchor.constraint(equalTo: centerYAnchor)

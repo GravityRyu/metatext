@@ -38,6 +38,7 @@ struct NotificationTypesPreferencesView: View {
                       systemImage: MastodonNotification.NotificationType.status.systemImageName)
             }
         }
+        .contentCardForm()
         .navigationTitle("preferences.notification-types")
         .alertItem($viewModel.alertItem)
     }

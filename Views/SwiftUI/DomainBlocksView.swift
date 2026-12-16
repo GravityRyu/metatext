@@ -24,6 +24,7 @@ struct DomainBlocksView: View {
                 ProgressView()
             }
         }
+        .contentCardForm()
         .onAppear {
             viewModel.request()
         }

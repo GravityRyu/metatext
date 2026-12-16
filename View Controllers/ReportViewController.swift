@@ -54,8 +54,6 @@ final class ReportViewController: TableViewController {
         guard let statusView = cell.contentView as? StatusView else { return }
 
         statusView.alpha = 0.75
-        statusView.buttonsStackView.isHidden = true
-        statusView.reportSelectionSwitch.isHidden = false
 
         for subview in statusView.subviews {
             subview.isUserInteractionEnabled = false

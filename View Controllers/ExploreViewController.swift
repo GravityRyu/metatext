@@ -38,7 +38,7 @@ final class ExploreViewController: UICollectionViewController {
         super.viewDidLoad()
 
         collectionView.dataSource = dataSource
-        collectionView.backgroundColor = .systemBackground
+        collectionView.backgroundColor = ContentCardStyle.pageBackground
         collectionView.isAccessibilityElement = false
         collectionView.shouldGroupAccessibilityChildren = true
         clearsSelectionOnViewWillAppear = true
@@ -210,14 +210,15 @@ private extension ExploreViewController {
         var listConfiguration = UICollectionLayoutListConfiguration(appearance: .plain)
 
         listConfiguration.headerMode = .supplementary
+        listConfiguration.backgroundColor = ContentCardStyle.pageBackground
+        listConfiguration.showsSeparators = false
 
         return UICollectionViewCompositionalLayout(
             sectionProvider: {
                 let section = NSCollectionLayoutSection.list(using: listConfiguration, layoutEnvironment: $1)
 
-                if UIDevice.current.userInterfaceIdiom == .pad {
-                    section.contentInsetsReference = .readableContent
-                }
+                section.contentInsetsReference = $1.traitCollection.horizontalSizeClass == .regular
+                    ? .readableContent : .none
 
                 return section
             })

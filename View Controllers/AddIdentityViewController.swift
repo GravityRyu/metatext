@@ -13,6 +13,8 @@ final class AddIdentityViewController: UIViewController {
     private let displayWelcome: Bool
     private let scrollView = UIScrollView()
     private let stackView = UIStackView()
+    private let serverGroupView = UIView()
+    private let serverStackView = UIStackView()
     private let promptLabel = UILabel()
     private let urlTextField = UITextField()
     private let welcomeLabel = UILabel()
@@ -32,6 +34,14 @@ final class AddIdentityViewController: UIViewController {
     private let whatIsMastodonVideoView: WKWebView
     private let getStartedButton = UIButton.prominentCapsule()
     private var cancellables = Set<AnyCancellable>()
+    private lazy var compactFormWidth = stackView.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor)
+    private lazy var regularFormWidth = {
+        let margins = ContentCardStyle.margins
+        let constraint = stackView.widthAnchor.constraint(equalTo: scrollView.readableContentGuide.widthAnchor,
+                                                         constant: margins.leading + margins.trailing)
+        constraint.priority = .justBelowMax
+        return constraint
+    }()
 
     init(viewModel: AddIdentityViewModel, rootViewModel: RootViewModel, displayWelcome: Bool) {
         self.viewModel = viewModel
@@ -58,22 +68,29 @@ final class AddIdentityViewController: UIViewController {
         configureViews()
         setupViewHierarchy()
         setupConstraints()
+        updateFormWidth()
+        registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (controller: AddIdentityViewController, _) in
+            controller.updateFormWidth()
+        }
         setupViewModelBindings()
         initialDisplay()
     }
 }
 
 private extension AddIdentityViewController {
-    static let verticalSpacing: CGFloat = 20
     static let whatIsMastodonVideoURL = URL(string: "https://www.youtube.com/embed/IPSbNdBmWKE?playsinline=1")!
 
     // swiftlint:disable:next function_body_length
     func configureViews() {
+        view.backgroundColor = ContentCardStyle.pageBackground
         scrollView.translatesAutoresizingMaskIntoConstraints = false
 
         stackView.translatesAutoresizingMaskIntoConstraints = false
-        stackView.spacing = Self.verticalSpacing
         stackView.axis = .vertical
+
+        serverStackView.translatesAutoresizingMaskIntoConstraints = false
+        serverStackView.axis = .vertical
+        serverStackView.spacing = .defaultSpacing * 2
 
         welcomeLabel.translatesAutoresizingMaskIntoConstraints = false
         welcomeLabel.numberOfLines = 0
@@ -93,6 +110,9 @@ private extension AddIdentityViewController {
         urlTextField.autocapitalizationType = .none
         urlTextField.autocorrectionType = .no
         urlTextField.keyboardType = .URL
+        urlTextField.font = .preferredFont(forTextStyle: .body)
+        urlTextField.adjustsFontForContentSizeCategory = true
+        urlTextField.backgroundColor = .tertiarySystemFill
         urlTextField.placeholder = NSLocalizedString("add-identity.instance-url", comment: "")
         urlTextField.addAction(
             UIAction { [weak self] _ in self?.viewModel.urlFieldText = self?.urlTextField.text ?? "" },
@@ -145,10 +165,6 @@ private extension AddIdentityViewController {
             for: .touchUpInside)
         browseButton.isHidden_stackViewSafe = true
 
-        whatIsMastodonBackgroundView.backgroundColor = .secondarySystemBackground
-        whatIsMastodonBackgroundView.clipsToBounds = true
-        whatIsMastodonBackgroundView.layer.cornerRadius = .defaultCornerRadius
-
         whatIsMastodonStackView.translatesAutoresizingMaskIntoConstraints = false
         whatIsMastodonStackView.axis = .vertical
         whatIsMastodonStackView.spacing = .defaultSpacing * 2
@@ -187,9 +203,12 @@ private extension AddIdentityViewController {
         view.addSubview(welcomeLabel)
         view.addSubview(scrollView)
         scrollView.addSubview(stackView)
-        stackView.addArrangedSubview(promptLabel)
-        stackView.addArrangedSubview(urlTextField)
-        stackView.addArrangedSubview(instanceAndButtonsStackView)
+        stackView.addArrangedSubview(serverGroupView)
+        ContentCardStyle.installBackground(in: serverGroupView)
+        serverGroupView.addSubview(serverStackView)
+        serverStackView.addArrangedSubview(promptLabel)
+        serverStackView.addArrangedSubview(urlTextField)
+        serverStackView.addArrangedSubview(instanceAndButtonsStackView)
         instanceStackView.addArrangedSubview(instanceImageView)
         instanceStackView.addArrangedSubview(instanceTitleLabel)
         instanceStackView.addArrangedSubview(instanceURLLabel)
@@ -201,6 +220,7 @@ private extension AddIdentityViewController {
         buttonsStackView.addArrangedSubview(browseButton)
         buttonsStackView.addArrangedSubview(UIView())
         stackView.addArrangedSubview(whatIsMastodonBackgroundView)
+        ContentCardStyle.installBackground(in: whatIsMastodonBackgroundView)
         whatIsMastodonBackgroundView.addSubview(whatIsMastodonStackView)
         whatIsMastodonStackView.addArrangedSubview(whatIsMastodonLabel)
         whatIsMastodonStackView.addArrangedSubview(whatIsMastodonVideoView)
@@ -211,31 +231,43 @@ private extension AddIdentityViewController {
         let instanceImageViewWidthConstraint = instanceImageView.widthAnchor.constraint(
             equalTo: instanceImageView.heightAnchor, multiplier: 16 / 9)
         instanceImageViewWidthConstraint.priority = .justBelowMax
+        let serverMargins = serverGroupView.layoutMarginsGuide
+        let mastodonMargins = whatIsMastodonBackgroundView.layoutMarginsGuide
+        // A hidden section receives a zero height from the containing stack.
+        let mastodonBottom = whatIsMastodonStackView.bottomAnchor.constraint(equalTo: mastodonMargins.bottomAnchor)
+        mastodonBottom.priority = .defaultHigh
 
         NSLayoutConstraint.activate([
             welcomeLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             welcomeLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             welcomeLabel.centerYAnchor.constraint(equalTo: view.centerYAnchor),
-            scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            scrollView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             scrollView.topAnchor.constraint(equalTo: view.topAnchor),
-            scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            stackView.topAnchor.constraint(equalTo: scrollView.topAnchor, constant: .defaultSpacing),
-            stackView.bottomAnchor.constraint(equalTo: scrollView.bottomAnchor),
-            stackView.widthAnchor.constraint(equalTo: scrollView.readableContentGuide.widthAnchor),
-            stackView.centerXAnchor.constraint(equalTo: scrollView.centerXAnchor),
+            scrollView.contentLayoutGuide.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
+            stackView.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: .defaultSpacing),
+            stackView.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor),
+            stackView.widthAnchor.constraint(lessThanOrEqualTo: scrollView.frameLayoutGuide.widthAnchor),
+            stackView.centerXAnchor.constraint(equalTo: scrollView.frameLayoutGuide.centerXAnchor),
             instanceImageViewWidthConstraint,
-            whatIsMastodonStackView.leadingAnchor.constraint(equalTo: whatIsMastodonBackgroundView.leadingAnchor,
-                                                             constant: .defaultSpacing * 2),
-            whatIsMastodonStackView.topAnchor.constraint(equalTo: whatIsMastodonBackgroundView.topAnchor,
-                                                         constant: .defaultSpacing * 2),
-            whatIsMastodonStackView.trailingAnchor.constraint(equalTo: whatIsMastodonBackgroundView.trailingAnchor,
-                                                              constant: -.defaultSpacing * 2),
-            whatIsMastodonStackView.bottomAnchor.constraint(equalTo: whatIsMastodonBackgroundView.bottomAnchor,
-                                                            constant: -.defaultSpacing * 2),
+            serverStackView.leadingAnchor.constraint(equalTo: serverMargins.leadingAnchor),
+            serverStackView.topAnchor.constraint(equalTo: serverMargins.topAnchor),
+            serverStackView.trailingAnchor.constraint(equalTo: serverMargins.trailingAnchor),
+            serverStackView.bottomAnchor.constraint(equalTo: serverMargins.bottomAnchor),
+            whatIsMastodonStackView.leadingAnchor.constraint(equalTo: mastodonMargins.leadingAnchor),
+            whatIsMastodonStackView.topAnchor.constraint(equalTo: mastodonMargins.topAnchor),
+            whatIsMastodonStackView.trailingAnchor.constraint(equalTo: mastodonMargins.trailingAnchor),
+            mastodonBottom,
             whatIsMastodonVideoView.widthAnchor.constraint(equalTo: whatIsMastodonVideoView.heightAnchor,
                                                            multiplier: 16 / 9)
         ])
+    }
+
+    func updateFormWidth() {
+        let isRegular = traitCollection.horizontalSizeClass == .regular
+        compactFormWidth.isActive = !isRegular
+        regularFormWidth.isActive = isRegular
     }
 
     func setupViewModelBindings() {
@@ -261,6 +293,7 @@ private extension AddIdentityViewController {
     func initialDisplay() {
         if displayWelcome, !UIAccessibility.isVoiceOverRunning {
             welcomeLabel.alpha = 0
+            serverGroupView.alpha = 0
             promptLabel.alpha = 0
             urlTextField.alpha = 0
             logInButton.alpha = 0
@@ -274,6 +307,7 @@ private extension AddIdentityViewController {
                 } completion: { _ in
                     self.welcomeLabel.isHidden = true
                     UIView.animate(withDuration: .longAnimationDuration) {
+                        self.serverGroupView.alpha = 1
                         self.promptLabel.alpha = 1
                     } completion: { _ in
                         UIView.animate(withDuration: .longAnimationDuration) {

@@ -28,6 +28,7 @@ final class IdentitiesViewController: UITableViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
 
+        tableView.backgroundColor = ContentCardStyle.pageBackground
         tableView.dataSource = dataSource
     }
 

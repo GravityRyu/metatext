@@ -101,6 +101,7 @@ struct SecondaryNavigationView: View {
                 }
             }
         }
+        .contentCardForm()
     }
 }
 

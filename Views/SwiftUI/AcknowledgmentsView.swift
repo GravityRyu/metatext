@@ -16,6 +16,7 @@ struct AcknowledgmentsView: View {
             }
             .padding()
         }
+        .contentCardPageBackground()
         .navigationTitle("about.acknowledgments")
     }
 }
