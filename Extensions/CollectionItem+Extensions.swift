@@ -69,6 +69,7 @@ extension CollectionItem {
         }
     }
 
+    @MainActor
     func mediaPrefetchURLs(identityContext: IdentityContext) -> Set<URL> {
         switch self {
         case let .status(status, _, _):
@@ -94,15 +95,15 @@ extension CollectionItem {
 }
 
 private extension Account {
+    @MainActor
     func mediaPrefetchURLs(identityContext: IdentityContext) -> Set<URL> {
         var urls = Set(emojis.map {
             (identityContext.appPreferences.animateCustomEmojis ? $0.url : $0.staticUrl).url
         })
 
-        if identityContext.appPreferences.animateAvatars == .everywhere {
-            urls.insert(avatar.url)
-        } else {
-            urls.insert(avatarStatic.url)
+        if let avatarURL = AvatarImageView.prefetchURL(
+            for: avatarRequest(animates: identityContext.appPreferences.animateAvatars == .everywhere)) {
+            urls.insert(avatarURL)
         }
 
         return urls
@@ -110,11 +111,18 @@ private extension Account {
 }
 
 private extension Status {
+    @MainActor
     func mediaPrefetchURLs(identityContext: IdentityContext) -> Set<URL> {
-        displayStatus.account.mediaPrefetchURLs(identityContext: identityContext)
+        var urls = displayStatus.account.mediaPrefetchURLs(identityContext: identityContext)
             .union(displayStatus.mediaAttachments.compactMap(\.previewUrl?.url))
             .union(displayStatus.emojis.map {
                 (identityContext.appPreferences.animateCustomEmojis ? $0.url : $0.staticUrl).url
             })
+        if reblog != nil,
+           let rebloggerAvatarURL = AvatarImageView.prefetchURL(for: account.avatarRequest(
+                animates: identityContext.appPreferences.animateAvatars == .everywhere)) {
+            urls.insert(rebloggerAvatarURL)
+        }
+        return urls
     }
 }

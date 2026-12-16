@@ -1,12 +1,11 @@
 // Copyright © 2020 Metabolist. All rights reserved.
 
 import Mastodon
-import SDWebImage
 import UIKit
 import ViewModels
 
 final class AccountView: UIView {
-    let avatarImageView = SDAnimatedImageView()
+    let avatarImageView = AvatarImageView()
     let displayNameLabel = AnimatedAttachmentLabel()
     let accountLabel = UILabel()
     let noteTextView = TouchFallthroughTextView()
@@ -184,7 +183,7 @@ private extension AccountView {
     func applyAccountConfiguration() {
         let viewModel = accountConfiguration.viewModel
 
-        avatarImageView.sd_setImage(with: viewModel.avatarURL(profile: false))
+        avatarImageView.setAvatar(viewModel.avatarRequest())
 
         let mutableDisplayName = NSMutableAttributedString(string: viewModel.displayName)
 

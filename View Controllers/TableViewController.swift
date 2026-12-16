@@ -39,9 +39,12 @@ class TableViewController: UITableViewController {
     private var isPastInitialAppearance = false
     private var needsInitialScrollPosition = true
     private var pendingInitialAnchor: (anchor: ScrollAnchor, adjustBottomInset: Bool)?
+    private var deferredHeaderSizing = false
     private let showsStatusCards: Bool
     private var threadBottomInset: CGFloat = 0
     private weak var parentNavigationController: UINavigationController?
+
+    var preservesActiveScroll: Bool { false }
 
     private lazy var dataSource: TableViewDataSource = {
         .init(tableView: tableView, viewModel: viewModel, showsStatusCards: showsStatusCards)
@@ -154,6 +157,16 @@ class TableViewController: UITableViewController {
     override func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
         for loadMoreView in visibleLoadMoreViews {
             loadMoreView.finalizeDirectionChange()
+        }
+
+        if !decelerate, deferredHeaderSizing {
+            view.setNeedsLayout()
+        }
+    }
+
+    override func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+        if deferredHeaderSizing {
+            view.setNeedsLayout()
         }
     }
 
@@ -272,18 +285,7 @@ extension TableViewController {
         guard width.isFinite, width > 0 else { return }
 
         if let headerView = tableView.tableHeaderView {
-            if let height = fittingHeight(of: headerView, width: width), headerView.frame.height != height {
-                let visibleTop = tableView.contentOffset.y + tableView.adjustedContentInset.top
-                let wasShowingHeader = visibleTop <= headerView.frame.maxY
-
-                headerView.frame.size.height = height
-                tableView.tableHeaderView = headerView
-                tableView.layoutIfNeeded()
-
-                if wasShowingHeader, !needsInitialScrollPosition, !isUserScrolling {
-                    restoreContentOffset(y: max(0, visibleTop) - tableView.adjustedContentInset.top)
-                }
-            }
+            sizeTableHeader(headerView, width: width)
 
             view.insertSubview(webfingerIndicatorView, aboveSubview: headerView)
         }
@@ -294,6 +296,25 @@ extension TableViewController {
             footerView.frame.size.height = height
             tableView.tableFooterView = footerView
             tableView.layoutIfNeeded()
+        }
+    }
+
+    private func sizeTableHeader(_ headerView: UIView, width: CGFloat) {
+        deferredHeaderSizing = preservesActiveScroll && (tableView.isDragging || tableView.isDecelerating)
+        guard !deferredHeaderSizing,
+              let height = fittingHeight(of: headerView, width: width),
+              headerView.frame.height != height
+        else { return }
+
+        let visibleTop = tableView.contentOffset.y + tableView.adjustedContentInset.top
+        let wasShowingHeader = visibleTop <= headerView.frame.maxY
+
+        headerView.frame.size.height = height
+        tableView.tableHeaderView = headerView
+        tableView.layoutIfNeeded()
+
+        if wasShowingHeader, !needsInitialScrollPosition, !isUserScrolling {
+            restoreContentOffset(y: max(0, visibleTop) - tableView.adjustedContentInset.top)
         }
     }
 
@@ -559,6 +580,12 @@ private extension TableViewController {
     }
 
     func update(_ update: CollectionUpdate) {
+        let snapshot = update.sections.snapshot()
+        if preservesActiveScroll, isUserScrolling {
+            dataSource.apply(snapshot, animatingDifferences: false)
+            return
+        }
+
         let visibleTop = tableView.contentOffset.y + tableView.adjustedContentInset.top
         let offsetFromTop = needsInitialScrollPosition ? 0 : max(0, visibleTop)
         let showingHeader = tableView.tableHeaderView.map { $0.frame.maxY > visibleTop } ?? false
@@ -567,7 +594,7 @@ private extension TableViewController {
                                   visibleTop: visibleTop,
                                   preserveVisibleRow: !showingHeader && offsetFromTop > 0)
 
-        dataSource.applySnapshotUsingReloadData(update.sections.snapshot()) { [weak self] in
+        dataSource.applySnapshotUsingReloadData(snapshot) { [weak self] in
             guard let self = self, let tableView = self.tableView else { return }
 
             if self.needsInitialScrollPosition {

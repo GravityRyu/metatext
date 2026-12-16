@@ -67,10 +67,8 @@ public extension ProfileViewModel {
         imagePresentationsSubject.send(accountViewModel.headerURL)
     }
 
-    func presentAvatar() {
-        guard let accountViewModel = accountViewModel else { return }
-
-        imagePresentationsSubject.send(accountViewModel.avatarURL(profile: true))
+    func presentAvatar(at url: URL) {
+        imagePresentationsSubject.send(url)
     }
 
     func fetchProfile() -> AnyPublisher<Never, Never> {
@@ -90,17 +88,12 @@ extension ProfileViewModel: CollectionViewModel {
     }
 
     public var updates: AnyPublisher<CollectionUpdate, Never> {
-        collectionViewModel.flatMap(\.updates)
-            .combineLatest($accountViewModel.map { $0?.relationship })
-            .map {
-                let (updates, relationship) = $0
+        let isBlocked = $accountViewModel.map { $0?.relationship?.blockedBy == true }.removeDuplicates()
 
-                if let relationship = relationship, relationship.blockedBy {
-                    return .empty
-                } else {
-                    return updates
-                }
-            }
+        return collectionViewModel.map(\.updates).switchToLatest()
+            .combineLatest(isBlocked)
+            .map { updates, blocked in blocked ? .empty : updates }
+            .removeDuplicates()
             .eraseToAnyPublisher()
     }
 

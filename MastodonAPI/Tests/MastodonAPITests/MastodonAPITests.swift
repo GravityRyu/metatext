@@ -129,6 +129,46 @@ final class MastodonAPITests: XCTestCase {
         XCTAssertTrue(decoded.allSatisfy { $0.url.raw == unicodeURL && $0.staticUrl == $0.url })
     }
 
+    func testGoToSocialAvatarSourcesPreservePreferredOrderAndTolerateMissingURLs() throws {
+        var payload = try XCTUnwrap(JSONSerialization.jsonObject(with: StubData.account) as? [String: Any])
+        let animated = try XCTUnwrap(URL(string: "https://media.example.invalid/fileserver/avatar/original.webp"))
+        let still = try XCTUnwrap(URL(string: "https://media.example.invalid/fileserver/avatar/static.png"))
+        let decoder = MastodonDecoder()
+
+        func decodeAccount() throws -> Account {
+            try decoder.decode(Account.self, from: JSONSerialization.data(withJSONObject: payload))
+        }
+
+        payload["avatar"] = animated.absoluteString
+        payload["avatar_static"] = still.absoluteString
+        let both = try decodeAccount()
+        XCTAssertEqual(both.avatarRequest(animates: true).urls, [animated, still])
+        XCTAssertEqual(both.avatarRequest(animates: false).urls, [still, animated])
+
+        payload["avatar_static"] = nil
+        let onlyAnimated = try decodeAccount()
+        XCTAssertEqual(onlyAnimated.avatarRequest(animates: false).urls, [animated])
+        XCTAssertFalse(onlyAnimated.avatarRequest(animates: false).animates)
+
+        payload["avatar"] = NSNull()
+        payload["avatar_static"] = still.absoluteString
+        XCTAssertEqual(try decodeAccount().avatarRequest(animates: true).urls, [still])
+
+        payload["avatar"] = still.absoluteString
+        XCTAssertEqual(try decodeAccount().avatarRequest(animates: true).urls, [still])
+
+        payload["avatar"] = 451
+        payload["avatar_static"] = "/relative/avatar.png"
+        let invalid = try decodeAccount()
+        XCTAssertEqual(invalid.id, both.id)
+        XCTAssertTrue(invalid.avatarRequest(animates: true).urls.isEmpty)
+        XCTAssertTrue(invalid.avatarRequest(animates: false).urls.isEmpty)
+
+        payload["avatar"] = "https://"
+        payload["avatar_static"] = "file:///tmp/avatar.png"
+        XCTAssertTrue(try decodeAccount().avatarRequest(animates: true).urls.isEmpty)
+    }
+
     func testOwnPostUsesLateLocalCatalogButRemoteBoostDoesNotBorrowIt() throws {
         let timeline = try XCTUnwrap(JSONSerialization.jsonObject(with: StubData.timeline) as? [[String: Any]])
         var local = try XCTUnwrap(timeline.first)

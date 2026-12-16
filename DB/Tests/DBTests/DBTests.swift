@@ -125,6 +125,46 @@ final class DBTests: XCTestCase {
         XCTAssertEqual(try awaitValue(reopened.customEmojisPublisher()), catalog)
     }
 
+    func testMissingAvatarURLsSurviveIdentityAndProfileDatabaseReopen() throws {
+        let root = try makeTemporaryDirectory()
+        let id = UUID()
+        let instanceURL = try XCTUnwrap(URL(string: "https://example.invalid"))
+        let json = """
+            {
+              "id":"123", "username":"reader", "acct":"reader", "display_name":"Reader", "locked":false,
+              "created_at":"2026-12-16T10:00:00.000Z", "followers_count":0, "following_count":0,
+              "statuses_count":0, "note":"", "url":"https://example.invalid/@reader", "avatar":null,
+              "avatar_static":"not-an-absolute-url", "header":"https://example.invalid/banner.png",
+              "header_static":"https://example.invalid/banner.png", "fields":[]
+            }
+            """
+        let account = try MastodonDecoder().decode(Account.self, from: Data(json.utf8))
+
+        func openStores() throws -> (IdentityDatabase, ContentDatabase) {
+            let identities = try IdentityDatabase(
+                inMemory: false, sharedContainerURL: root, keychain: MockKeychain.self)
+            let content = try ContentDatabase(id: id, useHomeTimelineLastReadId: false,
+                                             inMemory: false, sharedContainerURL: root, keychain: MockKeychain.self)
+            return (identities, content)
+        }
+
+        do {
+            let (identities, content) = try openStores()
+            try awaitWrite(identities.createIdentity(id: id, url: instanceURL, authenticated: true, pending: false))
+            try awaitWrite(identities.updateAccount(account, id: id))
+            try awaitWrite(content.insert(accounts: [account]))
+        }
+
+        let (identities, content) = try openStores()
+        let savedIdentity = try awaitValue(identities.identityPublisher(id: id, immediate: true))
+        let profile = try awaitValue(content.profilePublisher(id: account.id))
+        XCTAssertEqual(savedIdentity.account?.id, account.id)
+        XCTAssertTrue(savedIdentity.avatarRequest(animates: true).urls.isEmpty)
+        XCTAssertEqual(savedIdentity.account?.avatar, account.avatar)
+        XCTAssertEqual(profile.account.avatarStatic, account.avatarStatic)
+        XCTAssertTrue(profile.account.avatarRequest(animates: false).urls.isEmpty)
+    }
+
     private func awaitWrite(_ publisher: AnyPublisher<Never, Error>) throws {
         let finished = expectation(description: "Database write completed")
         var writeError: Error?

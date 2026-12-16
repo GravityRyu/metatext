@@ -1,6 +1,5 @@
 // Copyright © 2020 Metabolist. All rights reserved.
 
-import SDWebImage
 import UIKit
 import ViewModels
 
@@ -23,11 +22,11 @@ final class ConversationAvatarsView: UIView {
             rightStackView.isHidden = accountCount == 1
 
             for (index, accountViewModel) in accountViewModels.enumerated() {
-                let imageView = SDAnimatedImageView()
+                let imageView = AvatarImageView()
 
                 imageView.contentMode = .scaleAspectFill
                 imageView.clipsToBounds = true
-                imageView.sd_setImage(with: accountViewModel.avatarURL())
+                imageView.setAvatar(accountViewModel.avatarRequest())
 
                 if accountCount == 2 && index == 1
                     || accountCount == 3 && index != 0

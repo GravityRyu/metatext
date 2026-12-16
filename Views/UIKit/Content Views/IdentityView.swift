@@ -1,10 +1,9 @@
 // Copyright © 2021 Metabolist. All rights reserved.
 
-import SDWebImage
 import UIKit
 
 final class IdentityView: UIView {
-    let imageView = SDAnimatedImageView()
+    let imageView = AvatarImageView()
     let nameLabel = AnimatedAttachmentLabel()
     let secondaryLabel = UILabel()
 
@@ -84,8 +83,8 @@ private extension IdentityView {
     func applyIdentityConfiguration() {
         let viewModel = identityConfiguration.viewModel
 
-        imageView.sd_setImage(with: viewModel.identity.image)
-        imageView.autoPlayAnimatedImage = viewModel.identityContext.appPreferences.animateAvatars == .everywhere
+        imageView.setAvatar(viewModel.identity.avatarRequest(
+            animates: viewModel.identityContext.appPreferences.animateAvatars == .everywhere))
 
         if let displayName = viewModel.identity.account?.displayName,
            !displayName.isEmpty {

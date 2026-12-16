@@ -79,6 +79,7 @@ public extension ProfileService {
             mastodonAPIClient.request(AccountEndpoint.accounts(id: id))
                 .flatMap { contentDatabase.insert(accounts: [$0]) },
             mastodonAPIClient.request(RelationshipsEndpoint.relationships(ids: [id]))
+                .catch { _ in Empty() }
                 .flatMap { contentDatabase.insert(relationships: $0) },
             mastodonAPIClient.request(IdentityProofsEndpoint.identityProofs(id: id))
                 .catch { _ in Empty() }

@@ -9,7 +9,7 @@ final class AccountHeaderView: UIView {
     let headerImageView = SDAnimatedImageView()
     let headerButton = UIButton()
     let avatarBackgroundView = UIView()
-    let avatarImageView = SDAnimatedImageView()
+    let avatarImageView = AvatarImageView()
     let avatarButton = UIButton()
     let relationshipButtonsStackView = UIStackView()
     let directMessageButton = UIButton()
@@ -44,6 +44,7 @@ final class AccountHeaderView: UIView {
 
     var viewModel: ProfileViewModel {
         didSet {
+            avatarImageView.setAvatar(viewModel.accountViewModel?.avatarRequest(profile: true))
             if let accountViewModel = viewModel.accountViewModel {
                 headerImageView.sd_setImage(with: accountViewModel.headerURL) { [weak self] image, _, _, _ in
                     if let image = image, image.size != Self.missingHeaderImageSize {
@@ -54,8 +55,6 @@ final class AccountHeaderView: UIView {
                 headerButton.accessibilityLabel = String.localizedStringWithFormat(
                     NSLocalizedString("account.header.accessibility-label-%@", comment: ""),
                     accountViewModel.displayName)
-                avatarImageView.sd_setImage(with: accountViewModel.avatarURL(profile: true))
-                avatarImageView.tag = accountViewModel.avatarURL(profile: true).hashValue
                 avatarButton.accessibilityLabel = String.localizedStringWithFormat(
                     NSLocalizedString("account.avatar.accessibility-label-%@", comment: ""),
                     accountViewModel.displayName)
@@ -196,6 +195,7 @@ final class AccountHeaderView: UIView {
                 applyFollowCounts(accountViewModel: accountViewModel)
                 followStackView.isHidden = false
             } else {
+                relationshipButtonsStackView.isHidden = true
                 noteTextView.isHidden = true
                 followStackView.isHidden = true
             }
@@ -244,20 +244,28 @@ final class AccountHeaderView: UIView {
             width + item.intrinsicContentSize.width + .compactSpacing
         }
         let stackAccount = accessibilityLayout || accountWidth > contentWidth
-        accountStackView.axis = stackAccount ? .vertical : .horizontal
-        accountStackView.alignment = stackAccount ? .leading : .center
-        accountSpacer.isHidden = stackAccount
+        if accountSpacer.isHidden != stackAccount {
+            accountStackView.axis = stackAccount ? .vertical : .horizontal
+            accountStackView.alignment = stackAccount ? .leading : .center
+            accountSpacer.isHidden = stackAccount
+        }
 
         let statisticsWidth = statusCountLabel.intrinsicContentSize.width + joinedLabel.intrinsicContentSize.width
             + statusCountJoinedSeparatorLabel.intrinsicContentSize.width + .compactSpacing * 3
         let stackStatistics = accessibilityLayout || statisticsWidth > contentWidth
-        statusCountJoinedStackView.alignment = stackStatistics ? .fill : .firstBaseline
-        statusCountJoinedStackView.axis = stackStatistics ? .vertical : .horizontal
-        statusCountJoinedSeparatorLabel.isHidden = stackStatistics
-        statisticsSpacer.isHidden = stackStatistics
+        if statisticsSpacer.isHidden != stackStatistics {
+            statusCountJoinedStackView.alignment = stackStatistics ? .fill : .firstBaseline
+            statusCountJoinedStackView.axis = stackStatistics ? .vertical : .horizontal
+            statusCountJoinedSeparatorLabel.isHidden = stackStatistics
+            statisticsSpacer.isHidden = stackStatistics
+        }
 
         let countWidth = max(followingButton.intrinsicContentSize.width, followersButton.intrinsicContentSize.width)
-        followStackView.axis = accessibilityLayout || countWidth * 2 > contentWidth ? .vertical : .horizontal
+        let countAxis: NSLayoutConstraint.Axis = accessibilityLayout || countWidth * 2 > contentWidth
+            ? .vertical : .horizontal
+        if followStackView.axis != countAxis {
+            followStackView.axis = countAxis
+        }
 
         let stackFields = accessibilityLayout || contentWidth < 300
         for case let field as AccountFieldView in fieldsStackView.arrangedSubviews {
@@ -265,7 +273,9 @@ final class AccountHeaderView: UIView {
         }
 
         let placeActionsBelowAvatar = stackFields && !relationshipButtonsStackView.isHidden
-        relationshipClearance?.isActive = !relationshipButtonsStackView.isHidden
+        if let relationshipClearance, relationshipClearance.isActive == relationshipButtonsStackView.isHidden {
+            relationshipClearance.isActive = !relationshipButtonsStackView.isHidden
+        }
         if placeActionsBelowAvatar != relationshipBelowAvatar.contains(where: \.isActive) {
             NSLayoutConstraint.deactivate(placeActionsBelowAvatar ? relationshipAlongsideAvatar : relationshipBelowAvatar)
             NSLayoutConstraint.activate(placeActionsBelowAvatar ? relationshipBelowAvatar : relationshipAlongsideAvatar)
@@ -285,8 +295,10 @@ final class AccountHeaderView: UIView {
         if segmentedControl.apportionsSegmentWidthsByContent != useContentWidths {
             segmentedControl.apportionsSegmentWidthsByContent = useContentWidths
         }
-        segmentedControl.isHidden = showCollectionMenu
-        collectionMenuButton.isHidden = !showCollectionMenu
+        if segmentedControl.isHidden != showCollectionMenu {
+            segmentedControl.isHidden = showCollectionMenu
+            collectionMenuButton.isHidden = !showCollectionMenu
+        }
     }
 }
 
@@ -413,10 +425,15 @@ private extension AccountHeaderView {
         avatarButton.translatesAutoresizingMaskIntoConstraints = false
         avatarButton.setBackgroundImage(.highlightedButtonBackground, for: .highlighted)
 
-        avatarButton.addAction(UIAction { [weak self] _ in self?.viewModel.presentAvatar() }, for: .touchUpInside)
+        avatarButton.addAction(UIAction { [weak self] _ in
+            guard let self = self, let url = self.avatarImageView.loadedURL else { return }
+            self.avatarImageView.tag = url.hashValue
+            self.viewModel.presentAvatar(at: url)
+        }, for: .touchUpInside)
 
         addSubview(relationshipButtonsStackView)
         relationshipButtonsStackView.translatesAutoresizingMaskIntoConstraints = false
+        relationshipButtonsStackView.isHidden = true
         relationshipButtonsStackView.spacing = .compactSpacing
         relationshipButtonsStackView.alignment = .center
         relationshipButtonsStackView.addArrangedSubview(UIView())
@@ -503,6 +520,7 @@ private extension AccountHeaderView {
 
         baseStackView.addArrangedSubview(accountStackView)
         accountStackView.spacing = .compactSpacing
+        accountStackView.alignment = .center
         accountStackView.isAccessibilityElement = true
 
         let accountIdentityStackView = UIStackView(arrangedSubviews: [accountLabel, lockedImageView])

@@ -10,6 +10,8 @@ final class ProfileViewController: TableViewController {
     private lazy var accountHeaderView = AccountHeaderView(viewModel: viewModel)
     private var cancellables = Set<AnyCancellable>()
 
+    override var preservesActiveScroll: Bool { true }
+
     required init(
         viewModel: ProfileViewModel,
         rootViewModel: RootViewModel?,
@@ -22,6 +24,11 @@ final class ProfileViewController: TableViewController {
             rootViewModel: rootViewModel,
             showsStatusCards: true,
             parentNavigationController: parentNavigationController)
+    }
+
+    override func loadView() {
+        tableView = ProfileTableView(frame: .zero, style: .plain)
+        tableView.delegate = self
     }
 
     override func viewDidLoad() {
@@ -41,6 +48,8 @@ final class ProfileViewController: TableViewController {
                     self.navigationItem.rightBarButtonItem = UIBarButtonItem(
                         image: UIImage(systemName: "ellipsis.circle"),
                         menu: self.menu(accountViewModel: accountViewModel, relationship: relationship))
+                } else {
+                    self.navigationItem.rightBarButtonItem = nil
                 }
             }
             .store(in: &cancellables)
@@ -85,6 +94,12 @@ final class ProfileViewController: TableViewController {
         viewModel.fetchProfile()
             .sink { _ in }
             .store(in: &cancellables)
+    }
+}
+
+private final class ProfileTableView: UITableView {
+    override func touchesShouldCancel(in view: UIView) -> Bool {
+        view is UIButton || view is UISegmentedControl || super.touchesShouldCancel(in: view)
     }
 }
 

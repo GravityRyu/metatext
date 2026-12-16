@@ -91,20 +91,13 @@ public extension StatusViewModel {
 
     var accountName: String { "@".appending(statusService.status.displayStatus.account.acct) }
 
-    var avatarURL: URL {
-        if identityContext.appPreferences.animateAvatars == .everywhere {
-            return statusService.status.displayStatus.account.avatar.url
-        } else {
-            return statusService.status.displayStatus.account.avatarStatic.url
-        }
-    }
+    var avatarRequest: Account.AvatarRequest { accountViewModel.avatarRequest() }
 
-    var rebloggerAvatarURL: URL {
-        if identityContext.appPreferences.animateAvatars == .everywhere {
-            return statusService.status.account.avatar.url
-        } else {
-            return statusService.status.account.avatarStatic.url
-        }
+    var rebloggerAvatarRequest: Account.AvatarRequest? {
+        guard isReblog else { return nil }
+
+        return statusService.status.account.avatarRequest(
+            animates: identityContext.appPreferences.animateAvatars == .everywhere)
     }
 
     var time: String? { statusService.status.displayStatus.createdAt.timeAgo }

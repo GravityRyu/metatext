@@ -15,8 +15,8 @@ final class StatusView: UIView {
         }
     }
 
-    let avatarImageView = SDAnimatedImageView()
-    let rebloggerAvatarImageView = SDAnimatedImageView()
+    let avatarImageView = AvatarImageView()
+    let rebloggerAvatarImageView = AvatarImageView()
     let avatarButton = UIButton()
     let infoIcon = UIImageView()
     let infoLabel = AnimatedAttachmentLabel()
@@ -546,7 +546,7 @@ private extension StatusView {
 
         menuButton.menu = menu(viewModel: viewModel)
 
-        avatarImageView.sd_setImage(with: viewModel.avatarURL)
+        avatarImageView.setAvatar(viewModel.avatarRequest)
         avatarButton.accessibilityLabel = String.localizedStringWithFormat(
             NSLocalizedString("account.avatar.accessibility-label-%@", comment: ""),
             viewModel.accountViewModel.displayName)
@@ -554,7 +554,7 @@ private extension StatusView {
         updatePostLayout()
 
         rebloggerAvatarImageView.isHidden = !viewModel.isReblog
-        rebloggerAvatarImageView.sd_setImage(with: viewModel.isReblog ? viewModel.rebloggerAvatarURL : nil)
+        rebloggerAvatarImageView.setAvatar(viewModel.rebloggerAvatarRequest)
 
         NSLayoutConstraint.activate(threadLineConstraints)
         inReplyToView.isHidden = !viewModel.configuration.isReplyInContext
@@ -796,7 +796,9 @@ private extension StatusView {
             button.configuration?.imagePlacement = isAccessibilitySize ? .top : .leading
         }
 
-        setButtonImages()
+        let symbolFont = UIFont.preferredFont(forTextStyle: isContextParent ? .title3 : .subheadline,
+                                              compatibleWith: traitCollection)
+        setButtonImages(font: symbolFont)
     }
 
     func menu(viewModel: StatusViewModel) -> UIMenu {
@@ -982,40 +984,31 @@ private extension StatusView {
         return accessibilityAttributedLabel
     }
 
-    func setButtonImages() {
-        let viewModel = statusConfiguration.viewModel
-        let isContextParent = viewModel.configuration.isContextParent
+    func setButtonImages(font: UIFont) {
+        let visibility = statusConfiguration.viewModel.visibility
         let reblogSystemImageName: String
 
-        if isContextParent {
+        if statusConfiguration.viewModel.configuration.isContextParent {
             reblogSystemImageName = "arrow.2.squarepath"
         } else {
-            switch viewModel.visibility {
+            switch visibility {
             case .public, .unlisted:
                 reblogSystemImageName = "arrow.2.squarepath"
             default:
-                reblogSystemImageName = viewModel.visibility.systemImageName
+                reblogSystemImageName = visibility.systemImageName
             }
         }
 
-        let symbolConfiguration: UIImage.SymbolConfiguration
-        let reblogConfiguration: UIImage.SymbolConfiguration
-        if statusConfiguration.showsCard {
-            let size = UIFontMetrics(forTextStyle: .subheadline).scaledValue(for: 18, compatibleWith: traitCollection)
-            symbolConfiguration = .init(pointSize: size, weight: .medium)
-            reblogConfiguration = .init(pointSize: size, weight: viewModel.reblogged ? .bold : .medium)
-        } else {
-            let font = UIFont.preferredFont(forTextStyle: isContextParent ? .title3 : .subheadline,
-                                           compatibleWith: traitCollection)
-            symbolConfiguration = .init(pointSize: font.pointSize)
-            reblogConfiguration = .init(pointSize: font.pointSize, weight: viewModel.reblogged ? .bold : .regular)
-        }
+        let symbolConfiguration = UIImage.SymbolConfiguration(pointSize: font.pointSize)
 
         replyButton.configuration?.image = UIImage(systemName: "bubble.right", withConfiguration: symbolConfiguration)
-        reblogButton.configuration?.image = UIImage(systemName: reblogSystemImageName,
-                                                    withConfiguration: reblogConfiguration)
+        reblogButton.configuration?.image = UIImage(
+            systemName: reblogSystemImageName,
+            withConfiguration: UIImage.SymbolConfiguration(
+                pointSize: font.pointSize,
+                weight: statusConfiguration.viewModel.reblogged ? .bold : .regular))
         favoriteButton.configuration?.image = UIImage(
-            systemName: viewModel.favorited ? "star.fill" : "star",
+            systemName: statusConfiguration.viewModel.favorited ? "star.fill" : "star",
             withConfiguration: symbolConfiguration)
         shareButton.configuration?.image = UIImage(
             systemName: "square.and.arrow.up",

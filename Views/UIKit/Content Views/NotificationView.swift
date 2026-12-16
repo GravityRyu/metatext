@@ -1,13 +1,12 @@
 // Copyright © 2020 Metabolist. All rights reserved.
 
 import Mastodon
-import SDWebImage
 import UIKit
 import ViewModels
 
 final class NotificationView: UIView {
     private let iconImageView = UIImageView()
-    private let avatarImageView = SDAnimatedImageView()
+    private let avatarImageView = AvatarImageView()
     private let avatarButton = UIButton()
     private let typeLabel = AnimatedAttachmentLabel()
     private let timeLabel = UILabel()
@@ -166,7 +165,7 @@ private extension NotificationView {
     func applyNotificationConfiguration() {
         let viewModel = notificationConfiguration.viewModel
 
-        avatarImageView.sd_setImage(with: viewModel.accountViewModel.avatarURL())
+        avatarImageView.setAvatar(viewModel.accountViewModel.avatarRequest())
 
         switch viewModel.type {
         case .follow:

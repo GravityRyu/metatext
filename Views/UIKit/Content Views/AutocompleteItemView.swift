@@ -1,10 +1,9 @@
 // Copyright © 2021 Metabolist. All rights reserved.
 
-import SDWebImage
 import UIKit
 
 final class AutocompleteItemView: UIView {
-    private let imageView = SDAnimatedImageView()
+    private let imageView = AvatarImageView()
     private let primaryLabel = AnimatedAttachmentLabel()
     private let secondaryLabel = UILabel()
     private let stackView = UIStackView()
@@ -73,9 +72,7 @@ private extension AutocompleteItemView {
         switch autocompleteItemConfiguration.item {
         case let .account(account):
             let appPreferences = autocompleteItemConfiguration.identityContext.appPreferences
-            let avatarURL = (appPreferences.animateAvatars == .everywhere ? account.avatar : account.avatarStatic).url
-
-            imageView.sd_setImage(with: avatarURL)
+            imageView.setAvatar(account.avatarRequest(animates: appPreferences.animateAvatars == .everywhere))
             imageView.isHidden = false
 
             let mutableDisplayName = NSMutableAttributedString(string: account.displayName)
@@ -91,7 +88,7 @@ private extension AutocompleteItemView {
             secondaryLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
         case let .tag(tag):
             imageView.isHidden = true
-            imageView.image = nil
+            imageView.setAvatar(nil)
             primaryLabel.text = "#".appending(tag.name)
             primaryLabel.isHidden = false
 

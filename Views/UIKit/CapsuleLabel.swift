@@ -17,8 +17,10 @@ final class CapsuleLabel: UILabel {
     override func layoutSubviews() {
         super.layoutSubviews()
 
-        layer.cornerRadius = bounds.height / 2
-        invalidateIntrinsicContentSize()
+        let radius = bounds.height / 2
+        if layer.cornerRadius != radius {
+            layer.cornerRadius = radius
+        }
     }
 
     override func drawText(in rect: CGRect) {

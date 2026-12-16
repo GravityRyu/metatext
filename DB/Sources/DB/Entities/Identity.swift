@@ -59,7 +59,13 @@ public extension Identity {
         return instance?.title ?? url.host ?? url.absoluteString
     }
 
-    var image: URL? { (account?.avatar ?? instance?.thumbnail)?.url }
+    var image: URL? { avatarRequest(animates: true).urls.first }
+
+    func avatarRequest(animates: Bool) -> Mastodon.Account.AvatarRequest {
+        Mastodon.Account.AvatarRequest(avatar: account?.avatar ?? instance?.thumbnail,
+                                      avatarStatic: account?.avatarStatic,
+                                      animates: animates)
+    }
 }
 
 public extension Identity.Preferences {

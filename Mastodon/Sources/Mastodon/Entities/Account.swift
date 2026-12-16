@@ -14,8 +14,8 @@ public final class Account: Codable, Identifiable {
     public let statusesCount: Int
     public let note: HTML
     public let url: String
-    public let avatar: UnicodeURL
-    public let avatarStatic: UnicodeURL
+    @AvatarURL public var avatar: UnicodeURL
+    @AvatarURL public var avatarStatic: UnicodeURL
     public let header: UnicodeURL
     public let headerStatic: UnicodeURL
     public let fields: [Field]
@@ -56,8 +56,8 @@ public final class Account: Codable, Identifiable {
         self.statusesCount = statusesCount
         self.note = note
         self.url = url
-        self.avatar = avatar
-        self.avatarStatic = avatarStatic
+        self._avatar = AvatarURL(wrappedValue: avatar)
+        self._avatarStatic = AvatarURL(wrappedValue: avatarStatic)
         self.header = header
         self.headerStatic = headerStatic
         self.fields = fields
@@ -70,6 +70,24 @@ public final class Account: Codable, Identifiable {
 
 public extension Account {
     typealias Id = String
+
+    struct AvatarRequest: Equatable {
+        public let urls: [URL]
+        public let animates: Bool
+
+        public init(avatar: UnicodeURL?, avatarStatic: UnicodeURL?, animates: Bool) {
+            self.animates = animates
+            let animated = avatar.flatMap { AvatarURL.networkURL($0.raw) }?.url
+            let still = avatarStatic.flatMap { AvatarURL.networkURL($0.raw) }?.url
+            let first = animates ? animated : still
+            let second = animates ? still : animated
+            urls = [first, second == first ? nil : second].compactMap { $0 }
+        }
+    }
+
+    func avatarRequest(animates: Bool) -> AvatarRequest {
+        AvatarRequest(avatar: avatar, avatarStatic: avatarStatic, animates: animates)
+    }
 
     struct Field: Codable, Hashable {
         public let name: String
@@ -84,6 +102,44 @@ public extension Account {
         public let sensitive: Bool?
         public let language: String?
         public let followRequestsCount: Int?
+    }
+}
+
+@propertyWrapper
+public struct AvatarURL: Codable, Hashable {
+    public let wrappedValue: UnicodeURL
+
+    private static let unavailableIdentifier = "urn:metatext:avatar-unavailable"
+    static let unavailable = Self(wrappedValue: UnicodeURL(
+        raw: unavailableIdentifier, url: URL(string: unavailableIdentifier)!))
+
+    public init(wrappedValue: UnicodeURL) {
+        self.wrappedValue = wrappedValue
+    }
+
+    public init(from decoder: Decoder) {
+        let raw = try? decoder.singleValueContainer().decode(String.self)
+        wrappedValue = raw.flatMap(Self.networkURL) ?? Self.unavailable.wrappedValue
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        try wrappedValue.encode(to: encoder)
+    }
+
+    static func networkURL(_ string: String) -> UnicodeURL? {
+        let raw = string.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard raw.rangeOfCharacter(from: .controlCharacters) == nil,
+              let url = URL(unicodeString: raw),
+              let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
+              let host = url.host, !host.isEmpty else { return nil }
+
+        return UnicodeURL(raw: raw, url: url)
+    }
+}
+
+extension KeyedDecodingContainer {
+    func decode(_ type: AvatarURL.Type, forKey key: Key) throws -> AvatarURL {
+        try decodeIfPresent(type, forKey: key) ?? .unavailable
     }
 }
 

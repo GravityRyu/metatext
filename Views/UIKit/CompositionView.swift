@@ -6,7 +6,7 @@ import UIKit
 import ViewModels
 
 final class CompositionView: UIView {
-    let avatarImageView = SDAnimatedImageView()
+    let avatarImageView = AvatarImageView()
     let changeIdentityButton = UIButton()
     let spoilerTextField = UITextField()
     let textView = ImagePastableTextView()
@@ -194,11 +194,8 @@ private extension CompositionView {
             .sink { [weak self] in
                 guard let self = self else { return }
 
-                let avatarURL = $0.appPreferences.animateAvatars == .everywhere
-                    ? $0.identity.account?.avatar
-                    : $0.identity.account?.avatarStatic
-
-                self.avatarImageView.sd_setImage(with: avatarURL?.url)
+                self.avatarImageView.setAvatar($0.identity.avatarRequest(
+                    animates: $0.appPreferences.animateAvatars == .everywhere))
                 self.changeIdentityButton.accessibilityLabel = $0.identity.handle
                 self.changeIdentityButton.accessibilityHint =
                     NSLocalizedString("compose.change-identity-button.accessibility-hint", comment: "")

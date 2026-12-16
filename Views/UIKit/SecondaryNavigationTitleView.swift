@@ -1,12 +1,11 @@
 // Copyright © 2021 Metabolist. All rights reserved.
 
-import SDWebImage
 import UIKit
 import ViewModels
 
 final class SecondaryNavigationTitleView: UIView {
     private let viewModel: NavigationViewModel
-    private let avatarImageView = SDAnimatedImageView()
+    private let avatarImageView = AvatarImageView()
     private let displayNameLabel = AnimatedAttachmentLabel()
     private let accountLabel = UILabel()
     private let stackView = UIStackView()
@@ -65,11 +64,8 @@ private extension SecondaryNavigationTitleView {
     }
 
     func applyViewModel() {
-        let avatarURL = viewModel.identityContext.appPreferences.animateAvatars == .everywhere
-            ? viewModel.identityContext.identity.account?.avatar
-            : viewModel.identityContext.identity.account?.avatarStatic
-
-        avatarImageView.sd_setImage(with: avatarURL?.url)
+        avatarImageView.setAvatar(viewModel.identityContext.identity.avatarRequest(
+            animates: viewModel.identityContext.appPreferences.animateAvatars == .everywhere))
 
         if let displayName = viewModel.identityContext.identity.account?.displayName,
            !displayName.isEmpty {
