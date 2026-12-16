@@ -35,7 +35,7 @@ public struct IdentityService {
             id: id,
             useHomeTimelineLastReadId: appPreferences.homeTimelineBehavior == .localRememberPosition,
             inMemory: environment.inMemoryContent,
-            appGroup: AppEnvironment.appGroup,
+            sharedContainerURL: AppEnvironment.sharedContainerURL,
             keychain: environment.keychain)
 
         navigationService = NavigationService(
@@ -77,6 +77,7 @@ public extension IdentityService {
 
     func refreshEmojis() -> AnyPublisher<Never, Error> {
         mastodonAPIClient.request(EmojisEndpoint.customEmojis)
+            .map(\.wrappedValue)
             .flatMap(contentDatabase.update(emojis:))
             .eraseToAnyPublisher()
     }
@@ -200,6 +201,8 @@ public extension IdentityService {
     }
 
     func createPushSubscription(deviceToken: Data, alerts: PushSubscription.Alerts) -> AnyPublisher<Never, Error> {
+        guard environment.supportsRemotePushNotifications else { return Empty().eraseToAnyPublisher() }
+
         let publicKey: String
         let auth: String
 
@@ -226,7 +229,9 @@ public extension IdentityService {
     }
 
     func updatePushSubscription(alerts: PushSubscription.Alerts) -> AnyPublisher<Never, Error> {
-        mastodonAPIClient.request(PushSubscriptionEndpoint.update(alerts: alerts))
+        guard environment.supportsRemotePushNotifications else { return Empty().eraseToAnyPublisher() }
+
+        return mastodonAPIClient.request(PushSubscriptionEndpoint.update(alerts: alerts))
             .map { ($0.alerts, nil, id) }
             .flatMap(identityDatabase.updatePushSubscription(alerts:deviceToken:id:))
             .eraseToAnyPublisher()

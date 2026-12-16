@@ -356,3 +356,8 @@
 "timelines.local" = "本站";
 "timelines.federated" = "聯邦宇宙";
 "toot" = "嘟出去";
+
+"startup-error.title" = "Metatext 無法啟動";
+"startup-error.description" = "Metatext 無法開啟本機資料。如果你剛解鎖裝置，請再試一次。";
+"startup-error.retry" = "再試一次";
+"share-extension-error.shared-storage-unavailable" = "此延伸功能無法存取 Metatext 的共享儲存空間，因此無法分享到 Metatext。";

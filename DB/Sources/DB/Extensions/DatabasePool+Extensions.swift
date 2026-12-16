@@ -37,9 +37,9 @@ extension DatabasePool {
                     }
                 }
 
-                dbPool = try Self(path: coordinatedURL.path, configuration: configuration)
-
-                try migrator.migrate(dbPool!)
+                let openedPool = try Self(path: coordinatedURL.path, configuration: configuration)
+                try migrator.migrate(openedPool)
+                dbPool = openedPool
             } catch {
                 dbError = error
             }
@@ -49,6 +49,10 @@ extension DatabasePool {
             throw error
         }
 
-        return dbPool!
+        guard let dbPool = dbPool else {
+            throw CocoaError(.fileReadUnknown, userInfo: [NSURLErrorKey: url])
+        }
+
+        return dbPool
     }
 }

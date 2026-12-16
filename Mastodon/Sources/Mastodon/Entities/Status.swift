@@ -24,7 +24,7 @@ public final class Status: Codable, Identifiable {
     public let mediaAttachments: [Attachment]
     public let mentions: [Mention]
     public let tags: [Tag]
-    public let emojis: [Emoji]
+    @Emoji.ImageCollection public var emojis: [Emoji]
     public let reblogsCount: Int
     public let favouritesCount: Int
     @DecodableDefault.Zero public private(set) var repliesCount: Int
@@ -83,7 +83,7 @@ public final class Status: Codable, Identifiable {
         self.mediaAttachments = mediaAttachments
         self.mentions = mentions
         self.tags = tags
-        self.emojis = emojis
+        self._emojis = Emoji.ImageCollection(wrappedValue: emojis)
         self.reblogsCount = reblogsCount
         self.favouritesCount = favouritesCount
         self.application = application

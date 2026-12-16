@@ -19,7 +19,7 @@ public final class Account: Codable, Identifiable {
     public let header: UnicodeURL
     public let headerStatic: UnicodeURL
     public let fields: [Field]
-    public let emojis: [Emoji]
+    @Emoji.ImageCollection public var emojis: [Emoji]
     @DecodableDefault.False public private(set) var bot: Bool
     @DecodableDefault.False public private(set) var discoverable: Bool
     public var moved: Account?
@@ -61,7 +61,7 @@ public final class Account: Codable, Identifiable {
         self.header = header
         self.headerStatic = headerStatic
         self.fields = fields
-        self.emojis = emojis
+        self._emojis = Emoji.ImageCollection(wrappedValue: emojis)
         self.bot = bot
         self.discoverable = discoverable
         self.moved = moved

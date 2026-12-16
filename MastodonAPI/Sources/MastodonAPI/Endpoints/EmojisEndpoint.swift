@@ -9,7 +9,7 @@ public enum EmojisEndpoint {
 }
 
 extension EmojisEndpoint: Endpoint {
-    public typealias ResultType = [Emoji]
+    public typealias ResultType = Emoji.ImageCollection
 
     public var pathComponentsInContext: [String] {
         ["custom_emojis"]

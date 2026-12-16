@@ -9,6 +9,7 @@ public final class IdentityContext: ObservableObject {
     @Published private(set) public var authenticatedOtherIdentities = [Identity]()
     @Published public var appPreferences: AppPreferences
     let service: IdentityService
+    let supportsRemotePushNotifications: Bool
 
     init(identity: Identity,
          publisher: AnyPublisher<Identity, Never>,
@@ -16,6 +17,7 @@ public final class IdentityContext: ObservableObject {
          environment: AppEnvironment) {
         self.identity = identity
         self.service = service
+        supportsRemotePushNotifications = environment.supportsRemotePushNotifications
         appPreferences = AppPreferences(environment: environment)
 
         DispatchQueue.main.async {

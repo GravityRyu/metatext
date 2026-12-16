@@ -19,6 +19,19 @@ public struct ContentDatabase {
                 inMemory: Bool,
                 appGroup: String,
                 keychain: Keychain.Type) throws {
+        try self.init(
+            id: id,
+            useHomeTimelineLastReadId: useHomeTimelineLastReadId,
+            inMemory: inMemory,
+            sharedContainerURL: inMemory ? nil : FileManager.default.appGroupContainerURL(appGroup),
+            keychain: keychain)
+    }
+
+    public init(id: Identity.Id,
+                useHomeTimelineLastReadId: Bool,
+                inMemory: Bool,
+                sharedContainerURL: URL?,
+                keychain: Keychain.Type) throws {
         self.id = id
         self.useHomeTimelineLastReadId = useHomeTimelineLastReadId
 
@@ -27,7 +40,7 @@ public struct ContentDatabase {
             try Self.migrator.migrate(databaseWriter)
         } else {
             databaseWriter = try DatabasePool.withFileCoordinator(
-                url: Self.fileURL(id: id, appGroup: appGroup),
+                url: Self.fileURL(id: id, sharedContainerURL: sharedContainerURL),
                 migrator: Self.migrator) {
                 try Secrets.databaseKey(identityId: id, keychain: keychain)
             }
@@ -44,7 +57,11 @@ public struct ContentDatabase {
 
 public extension ContentDatabase {
     static func delete(id: Identity.Id, appGroup: String) throws {
-        try FileManager.default.removeItem(at: fileURL(id: id, appGroup: appGroup))
+        try delete(id: id, sharedContainerURL: FileManager.default.appGroupContainerURL(appGroup))
+    }
+
+    static func delete(id: Identity.Id, sharedContainerURL: URL?) throws {
+        try FileManager.default.removeItem(at: fileURL(id: id, sharedContainerURL: sharedContainerURL))
     }
 
     func insert(status: Status) -> AnyPublisher<Never, Error> {
@@ -673,8 +690,8 @@ private extension ContentDatabase {
     static let cleanAfterLastReadIdCount = 40
     static let ephemeralTimelines = NSCountedSet()
 
-    static func fileURL(id: Identity.Id, appGroup: String) throws -> URL {
-        try FileManager.default.databaseDirectoryURL(name: id.uuidString, appGroup: appGroup)
+    static func fileURL(id: Identity.Id, sharedContainerURL: URL?) throws -> URL {
+        try FileManager.default.databaseDirectoryURL(name: id.uuidString, sharedContainerURL: sharedContainerURL)
     }
 
     static func statusIdsToDeleteForPositionPreservingClean(db: Database) throws -> Set<Status.Id> {

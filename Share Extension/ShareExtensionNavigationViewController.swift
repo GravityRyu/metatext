@@ -8,13 +8,19 @@ import ViewModels
 
 @objc(ShareExtensionNavigationViewController)
 class ShareExtensionNavigationViewController: UINavigationController {
-    private let environment = AppEnvironment.live(
+    private lazy var environment = AppEnvironment.live(
         userNotificationCenter: .current(),
         reduceMotion: { UIAccessibility.isReduceMotionEnabled },
         autoplayVideos: { UIAccessibility.isVideoAutoplayEnabled })
 
     override func viewDidLoad() {
         super.viewDidLoad()
+
+        guard AppEnvironment.usesSharedContainer else {
+            setViewControllers([ShareErrorViewController(error: SharedStorageError())], animated: false)
+
+            return
+        }
 
         try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default)
         try? ImageCacheConfiguration(environment: environment).configure()
@@ -33,5 +39,14 @@ class ShareExtensionNavigationViewController: UINavigationController {
         setViewControllers(
             [NewStatusViewController(viewModel: newStatusViewModel, rootViewModel: nil)],
             animated: false)
+    }
+}
+
+private struct SharedStorageError: LocalizedError {
+    var errorDescription: String? {
+        NSLocalizedString(
+            "share-extension-error.shared-storage-unavailable",
+            value: "Sharing to Metatext is unavailable because this extension can’t access the app’s shared storage.",
+            comment: "")
     }
 }

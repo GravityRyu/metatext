@@ -32,13 +32,15 @@ public final class RootViewModel: ObservableObject {
             .sink { [weak self] in self?.identitySelected(id: $0) }
             .store(in: &cancellables)
 
-        userNotificationService.isAuthorized(request: false)
-            .filter { $0 }
-            .zip(registerForRemoteNotifications())
-            .map { $1 }
-            .flatMap(allIdentitiesService.updatePushSubscriptions(deviceToken:))
-            .sink { _ in } receiveValue: { _ in }
-            .store(in: &cancellables)
+        if environment.supportsRemotePushNotifications {
+            userNotificationService.isAuthorized(request: false)
+                .filter { $0 }
+                .zip(registerForRemoteNotifications())
+                .map { $1 }
+                .flatMap(allIdentitiesService.updatePushSubscriptions(deviceToken:))
+                .sink { _ in } receiveValue: { _ in }
+                .store(in: &cancellables)
+        }
 
         userNotificationService.events
             .sink { [weak self] in self?.handle(event: $0) }
@@ -127,7 +129,8 @@ private extension RootViewModel {
                     .sink { _ in } receiveValue: { _ in }
                     .store(in: &self.cancellables)
 
-                if identityContext.identity.authenticated,
+                if self.environment.supportsRemotePushNotifications,
+                   identityContext.identity.authenticated,
                    !identityContext.identity.pending {
                     self.userNotificationService.isAuthorized(request: true)
                         .filter { $0 }

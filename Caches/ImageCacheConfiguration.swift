@@ -14,9 +14,16 @@ struct ImageCacheConfiguration {
 
 extension ImageCacheConfiguration {
     func configure() throws {
-        SDImageCache.defaultDiskCacheDirectory = Self.imageCacheDirectoryURL?.path
-        ImageDiskCache.service = try ImageSerializationService(environment: environment)
         SDImageCacheConfig.default.diskCacheClass = ImageDiskCache.self
+        let cacheDirectory = try Self.sharedCachesDirectoryURL ?? FileManager.default.url(
+            for: .cachesDirectory,
+            in: .userDomainMask,
+            appropriateFor: nil,
+            create: true)
+        SDImageCache.defaultDiskCacheDirectory = cacheDirectory
+            .appendingPathComponent("com.metabolist.metatext.images", isDirectory: true)
+            .path
+        ImageDiskCache.service = try ImageSerializationService(environment: environment)
         SDWebImageManager.shared.optionsProcessor = SDWebImageOptionsProcessor { _, options, context in
             var mutableOptions = options
 
@@ -34,11 +41,9 @@ extension ImageCacheConfiguration {
 }
 
 private extension ImageCacheConfiguration {
-    static let cachesDirectoryURL = FileManager.default.containerURL(
-        forSecurityApplicationGroupIdentifier: AppEnvironment.appGroup)?
+    static let sharedCachesDirectoryURL = AppEnvironment.sharedContainerURL?
         .appendingPathComponent("Library")
         .appendingPathComponent("Caches")
-    static let imageCacheDirectoryURL = cachesDirectoryURL?.appendingPathComponent("com.metabolist.metatext.images")
     static let legacyImageCacheDirectoryURL =
-        cachesDirectoryURL?.appendingPathComponent("com.onevcat.Kingfisher.ImageCache.Images")
+        sharedCachesDirectoryURL?.appendingPathComponent("com.onevcat.Kingfisher.ImageCache.Images")
 }

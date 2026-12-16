@@ -15,13 +15,20 @@ public struct IdentityDatabase {
     private let databaseWriter: DatabaseWriter
 
     public init(inMemory: Bool, appGroup: String, keychain: Keychain.Type) throws {
+        try self.init(
+            inMemory: inMemory,
+            sharedContainerURL: inMemory ? nil : FileManager.default.appGroupContainerURL(appGroup),
+            keychain: keychain)
+    }
+
+    public init(inMemory: Bool, sharedContainerURL: URL?, keychain: Keychain.Type) throws {
         if inMemory {
             databaseWriter = try DatabaseQueue()
             try Self.migrator.migrate(databaseWriter)
         } else {
             let url = try FileManager.default.databaseDirectoryURL(
                 name: Secrets.identityDatabaseName(keychain: keychain),
-                appGroup: appGroup)
+                sharedContainerURL: sharedContainerURL)
 
             databaseWriter = try DatabasePool.withFileCoordinator(url: url, migrator: Self.migrator) {
                 try Secrets.databaseKey(identityId: nil, keychain: keychain)

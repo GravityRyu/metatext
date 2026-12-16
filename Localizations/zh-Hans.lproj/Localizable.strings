@@ -356,3 +356,8 @@
 "timelines.local" = "本地";
 "timelines.federated" = "联邦宇宙";
 "toot" = "嘟文";
+
+"startup-error.title" = "Metatext 无法启动";
+"startup-error.description" = "Metatext 无法打开本地数据。如果你刚解锁设备，请重试。";
+"startup-error.retry" = "重试";
+"share-extension-error.shared-storage-unavailable" = "此扩展无法访问 Metatext 的共享存储，因此无法分享到 Metatext。";

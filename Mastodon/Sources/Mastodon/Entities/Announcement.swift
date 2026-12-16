@@ -13,7 +13,7 @@ public struct Announcement: Codable, Hashable {
     public let read: Bool
     public let mentions: [Mention]
     public let tags: [Tag]
-    public let emojis: [Emoji]
+    @Emoji.ImageCollection public var emojis: [Emoji]
     public let reactions: [AnnouncementReaction]
 }
 

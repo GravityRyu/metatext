@@ -18,6 +18,7 @@ public struct AppEnvironment {
     let uuid: () -> UUID
     let inMemoryContent: Bool
     let fixtureDatabase: IdentityDatabase?
+    public let supportsRemotePushNotifications: Bool
 
     public init(session: URLSession,
                 webAuthSessionType: WebAuthSession.Type,
@@ -28,7 +29,8 @@ public struct AppEnvironment {
                 autoplayVideos: @escaping () -> Bool,
                 uuid: @escaping () -> UUID,
                 inMemoryContent: Bool,
-                fixtureDatabase: IdentityDatabase?) {
+                fixtureDatabase: IdentityDatabase?,
+                supportsRemotePushNotifications: Bool = true) {
         self.session = session
         self.webAuthSessionType = webAuthSessionType
         self.keychain = keychain
@@ -39,11 +41,22 @@ public struct AppEnvironment {
         self.uuid = uuid
         self.inMemoryContent = inMemoryContent
         self.fixtureDatabase = fixtureDatabase
+        self.supportsRemotePushNotifications = supportsRemotePushNotifications
     }
 }
 
 public extension AppEnvironment {
     static let appGroup = "group.metabolist.metatext"
+
+    static let sharedContainerURL: URL? = {
+        guard Bundle.main.object(forInfoDictionaryKey: "MetatextStandalone") as? Bool != true else {
+            return nil
+        }
+
+        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
+    }()
+
+    static var usesSharedContainer: Bool { sharedContainerURL != nil }
 
     static func live(userNotificationCenter: UNUserNotificationCenter,
                      reduceMotion: @escaping () -> Bool,
@@ -52,12 +65,13 @@ public extension AppEnvironment {
             session: URLSession.shared,
             webAuthSessionType: LiveWebAuthSession.self,
             keychain: LiveKeychain.self,
-            userDefaults: UserDefaults(suiteName: appGroup)!,
+            userDefaults: usesSharedContainer ? (UserDefaults(suiteName: appGroup) ?? .standard) : .standard,
             userNotificationClient: .live(userNotificationCenter),
             reduceMotion: reduceMotion,
             autoplayVideos: autoplayVideos,
             uuid: UUID.init,
             inMemoryContent: false,
-            fixtureDatabase: nil)
+            fixtureDatabase: nil,
+            supportsRemotePushNotifications: usesSharedContainer)
     }
 }

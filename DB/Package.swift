@@ -16,6 +16,7 @@ let package = Package(
     dependencies: [
         .package(name: "GRDB", url: "https://github.com/feditext/GRDB.swift.git", .revision("3ceeed29f951c3b285c1599d91c92748c24a221c")),
         .package(path: "../Mastodon"),
+        .package(path: "../Keychain"),
         .package(path: "../Secrets")
     ],
     targets: [
@@ -24,6 +25,6 @@ let package = Package(
             dependencies: ["GRDB", "Mastodon", "Secrets"]),
         .testTarget(
             name: "DBTests",
-            dependencies: ["DB"])
+            dependencies: ["DB", "GRDB", "Mastodon", .product(name: "MockKeychain", package: "Keychain")])
     ]
 )

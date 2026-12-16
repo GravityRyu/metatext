@@ -44,10 +44,52 @@ struct MetatextApp: App {
 
     var body: some Scene {
         WindowGroup {
-            // swiftlint:disable:next force_try
-            RootView(viewModel: try! RootViewModel(
-                        environment: Self.environment,
-                        registerForRemoteNotifications: appDelegate.registerForRemoteNotifications))
+            AppStartupView {
+                try RootViewModel(
+                    environment: Self.environment,
+                    registerForRemoteNotifications: appDelegate.registerForRemoteNotifications)
+            }
+        }
+    }
+}
+
+private struct AppStartupView: View {
+    private enum StartupState {
+        case pending
+        case ready(RootViewModel)
+        case failed
+    }
+
+    private let makeViewModel: () throws -> RootViewModel
+    @State private var startupState = StartupState.pending
+
+    init(makeViewModel: @escaping () throws -> RootViewModel) {
+        self.makeViewModel = makeViewModel
+    }
+
+    var body: some View {
+        switch startupState {
+        case .pending:
+            ProgressView()
+                .onAppear(perform: load)
+        case .ready(let viewModel):
+            RootView(viewModel: viewModel)
+        case .failed:
+            ContentUnavailableView {
+                Label("startup-error.title", systemImage: "exclamationmark.circle")
+            } description: {
+                Text("startup-error.description")
+            } actions: {
+                Button("startup-error.retry", action: load)
+            }
+        }
+    }
+
+    private func load() {
+        do {
+            startupState = .ready(try makeViewModel())
+        } catch {
+            startupState = .failed
         }
     }
 }

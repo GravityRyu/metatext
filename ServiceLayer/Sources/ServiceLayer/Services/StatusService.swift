@@ -156,7 +156,7 @@ public extension StatusService {
                     id: id,
                     useHomeTimelineLastReadId: true,
                     inMemory: environment.inMemoryContent,
-                    appGroup: AppEnvironment.appGroup,
+                    sharedContainerURL: AppEnvironment.sharedContainerURL,
                     keychain: environment.keychain)) }
             .eraseToAnyPublisher()
     }

@@ -10,7 +10,9 @@ final class NotificationService: UNNotificationServiceExtension {
     override init() {
         super.init()
 
-        try? ImageCacheConfiguration(environment: Self.environment).configure()
+        if AppEnvironment.usesSharedContainer {
+            try? ImageCacheConfiguration(environment: Self.environment).configure()
+        }
     }
 
     var contentHandler: ((UNNotificationContent) -> Void)?
@@ -23,7 +25,12 @@ final class NotificationService: UNNotificationServiceExtension {
         self.contentHandler = contentHandler
         bestAttemptContent = (request.content.mutableCopy() as? UNMutableNotificationContent)
 
-        guard let bestAttemptContent = bestAttemptContent else { return }
+        guard AppEnvironment.usesSharedContainer, let bestAttemptContent = bestAttemptContent else {
+            self.contentHandler = nil
+            contentHandler(request.content)
+
+            return
+        }
 
         let parsingService = PushNotificationParsingService(environment: Self.environment)
         let decryptedJSON: Data

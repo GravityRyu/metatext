@@ -9,13 +9,15 @@ public final class PreferencesViewModel: ObservableObject {
     @Published public var alertItem: AlertItem?
     public let shouldShowNotificationTypePreferences: Bool
     public let identityContext: IdentityContext
+    public var supportsRemotePushNotifications: Bool { identityContext.supportsRemotePushNotifications }
 
     private var cancellables = Set<AnyCancellable>()
 
     public init(identityContext: IdentityContext) {
         self.identityContext = identityContext
 
-        shouldShowNotificationTypePreferences = identityContext.identity.lastRegisteredDeviceToken != nil
+        shouldShowNotificationTypePreferences = identityContext.supportsRemotePushNotifications
+            && identityContext.identity.lastRegisteredDeviceToken != nil
         preferences = identityContext.identity.preferences
 
         identityContext.$identity

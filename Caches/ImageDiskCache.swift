@@ -22,13 +22,10 @@ final class ImageDiskCache: SDDiskCache {
     }
 
     override func setData(_ data: Data?, forKey key: String) {
-        guard let data = data else {
-            super.setData(nil, forKey: key)
+        guard let data = data, let service = Self.service,
+              let encryptedData = try? service.serialize(data: data) else { return }
 
-            return
-        }
-
-        super.setData(try? Self.service?.serialize(data: data), forKey: key)
+        super.setData(encryptedData, forKey: key)
     }
 
     override func cachePath(forKey key: String) -> String? {

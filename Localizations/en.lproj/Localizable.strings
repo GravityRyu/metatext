@@ -356,3 +356,7 @@
 "timelines.local" = "Local";
 "timelines.federated" = "Federated";
 "toot" = "Toot";
+"startup-error.title" = "Metatext couldn’t start";
+"startup-error.description" = "Metatext couldn’t open its local data. If you just unlocked your device, try again.";
+"startup-error.retry" = "Try Again";
+"share-extension-error.shared-storage-unavailable" = "Sharing to Metatext is unavailable because this extension can’t access the app’s shared storage.";

@@ -93,8 +93,10 @@ struct PreferencesView: View {
                             Text(option.localizedStringKey).tag(option)
                         }
                     }
-                    NavigationLink("preferences.notifications",
-                                   destination: NotificationPreferencesView(viewModel: viewModel))
+                    if viewModel.supportsRemotePushNotifications {
+                        NavigationLink("preferences.notifications",
+                                       destination: NotificationPreferencesView(viewModel: viewModel))
+                    }
                     Picker("preferences.status-word",
                            selection: $identityContext.appPreferences.statusWord) {
                         ForEach(AppPreferences.StatusWord.allCases) { option in

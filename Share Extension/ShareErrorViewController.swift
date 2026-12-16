@@ -26,6 +26,7 @@ class ShareErrorViewController: UIViewController {
         view.addSubview(label)
         label.translatesAutoresizingMaskIntoConstraints = false
         label.adjustsFontForContentSizeCategory = true
+        label.numberOfLines = 0
         label.textAlignment = .center
         label.font = .preferredFont(forTextStyle: .callout)
         label.text = (error as? LocalizedError)?.errorDescription ?? NSLocalizedString("error", comment: "")
