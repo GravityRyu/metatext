@@ -7,7 +7,7 @@ import ViewModels
 final class MainNavigationViewController: UITabBarController {
     private let viewModel: NavigationViewModel
     private let rootViewModel: RootViewModel
-    private let composeButton = UIButton(configuration: .prominentGlass())
+    private let composeButton = UIButton(configuration: .clearGlass())
     private var cancellables = Set<AnyCancellable>()
 
     init(viewModel: NavigationViewModel, rootViewModel: RootViewModel) {
@@ -78,6 +78,11 @@ final class MainNavigationViewController: UITabBarController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+
+        let frame = composeButtonFrame
+        if composeButton.frame != frame {
+            composeButton.frame = frame
+        }
 
         updateComposeOverlay()
     }
@@ -159,6 +164,31 @@ private extension MainNavigationViewController {
         (selectedViewController as? UINavigationController)?.topViewController
     }
 
+    var composeButtonFrame: CGRect {
+        let bar = bottomTabBarContentFrame
+        let content = contentLayoutGuide.layoutFrame
+        let diameter = bar?.height ?? .composeButtonDimension
+        let right = bar?.maxX ?? content.maxX - .composeButtonSpacing
+        let centerY = content.maxY - .composeButtonSpacing - .composeButtonDimension / 2
+
+        return CGRect(x: right - diameter, y: centerY - diameter / 2, width: diameter, height: diameter)
+    }
+
+    var bottomTabBarContentFrame: CGRect? {
+        guard !isTabBarHidden, !tabBar.isHidden, tabBar.window != nil else { return nil }
+
+        let barFrame = tabBar.convert(tabBar.bounds, to: view)
+
+        guard barFrame.midY > view.bounds.midY, barFrame.intersects(view.bounds) else { return nil }
+
+        // The tab bar itself includes the bottom safe area. Measure the visible capsule instead.
+        return tabBar.subviews.lazy
+            .filter { !$0.isHidden && $0.alpha > 0 && !$0.subviews.isEmpty }
+            .map { $0.convert($0.bounds, to: self.view) }
+            .filter { !$0.isEmpty && $0.width > $0.height && $0.width < barFrame.width && $0.intersects(barFrame) }
+            .max { $0.width < $1.width }
+    }
+
     func setupViewControllers(pending: Bool) {
         var controllers: [UIViewController] = [
             TimelinesViewController(
@@ -200,7 +230,7 @@ private extension MainNavigationViewController {
             for: viewModel.identityContext.appPreferences.statusWord)
         composeButton.configuration?.cornerStyle = .capsule
         composeButton.configuration?.contentInsets = .zero
-        composeButton.configuration?.background.backgroundColor = UIColor(red: 0.61, green: 0.85, blue: 1, alpha: 1)
+        composeButton.configuration?.background.backgroundColor = UIColor(red: 0.61, green: 0.85, blue: 1, alpha: 0.55)
         composeButton.configuration?.image = UIImage(systemName: "paperplane")?.withTintColor(
             UIColor(red: 0.04, green: 0.18, blue: 0.32, alpha: 1),
             renderingMode: .alwaysOriginal)
@@ -214,18 +244,6 @@ private extension MainNavigationViewController {
         }, for: .primaryActionTriggered)
 
         view.addSubview(composeButton)
-        composeButton.translatesAutoresizingMaskIntoConstraints = false
-
-        NSLayoutConstraint.activate([
-            composeButton.widthAnchor.constraint(equalToConstant: .composeButtonDimension),
-            composeButton.heightAnchor.constraint(equalTo: composeButton.widthAnchor),
-            composeButton.trailingAnchor.constraint(
-                equalTo: contentLayoutGuide.trailingAnchor,
-                constant: -.composeButtonSpacing),
-            composeButton.bottomAnchor.constraint(
-                equalTo: contentLayoutGuide.bottomAnchor,
-                constant: -.composeButtonSpacing)
-        ])
     }
 
     func updateComposeButtonVisibility() {
