@@ -1,88 +1,87 @@
 // Copyright © 2021 Metabolist. All rights reserved.
 
-import UIKit
+import SwiftUI
 import ViewModels
 
-final class SecondaryNavigationTitleView: UIView {
-    private let viewModel: NavigationViewModel
-    private let avatarImageView = AvatarImageView()
-    private let displayNameLabel = AnimatedAttachmentLabel()
-    private let accountLabel = UILabel()
-    private let stackView = UIStackView()
+struct SecondaryNavigationTitleView: View {
+    static let avatarDimension: CGFloat = 56
 
-    init(viewModel: NavigationViewModel) {
-        self.viewModel = viewModel
+    @ObservedObject var identityContext: IdentityContext
 
-        super.init(frame: .zero)
+    var body: some View {
+        let identity = identityContext.identity
 
-        initialSetup()
-        applyViewModel()
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
+        HStack(spacing: .defaultSpacing) {
+            ProfileAvatar(identityContext: identityContext)
+                .clipShape(Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: .compactSpacing) {
+                if identity.account != nil {
+                    DisplayName(identityContext: identityContext)
+                    Text(verbatim: identity.handle)
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                } else {
+                    Text(verbatim: identity.handle)
+                        .font(.headline)
+                        .foregroundColor(.primary)
+                }
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .alignmentGuide(.listRowSeparatorLeading) { _ in Self.avatarDimension + .defaultSpacing }
     }
 }
 
-private extension SecondaryNavigationTitleView {
-    func initialSetup() {
-        addSubview(avatarImageView)
-        avatarImageView.translatesAutoresizingMaskIntoConstraints = false
-        avatarImageView.layer.cornerRadius = .barButtonItemDimension / 2
-        avatarImageView.contentMode = .scaleAspectFill
-        avatarImageView.clipsToBounds = true
+private struct ProfileAvatar: UIViewRepresentable {
+    @ObservedObject var identityContext: IdentityContext
 
-        addSubview(stackView)
-        stackView.translatesAutoresizingMaskIntoConstraints = false
-        stackView.axis = .vertical
-        stackView.spacing = .ultraCompactSpacing
-
-        stackView.addArrangedSubview(displayNameLabel)
-        displayNameLabel.adjustsFontForContentSizeCategory = true
-        displayNameLabel.adjustsFontSizeToFitWidth = true
-        displayNameLabel.minimumScaleFactor = 0.5
-        displayNameLabel.font = .preferredFont(forTextStyle: .headline)
-
-        stackView.addArrangedSubview(accountLabel)
-        accountLabel.adjustsFontForContentSizeCategory = true
-        accountLabel.adjustsFontSizeToFitWidth = true
-        accountLabel.minimumScaleFactor = 0.5
-        accountLabel.font = .preferredFont(forTextStyle: .footnote)
-        accountLabel.textColor = .secondaryLabel
-
-        NSLayoutConstraint.activate([
-            avatarImageView.widthAnchor.constraint(equalToConstant: .barButtonItemDimension),
-            avatarImageView.heightAnchor.constraint(equalToConstant: .barButtonItemDimension),
-            avatarImageView.leadingAnchor.constraint(equalTo: leadingAnchor),
-            avatarImageView.centerYAnchor.constraint(equalTo: centerYAnchor),
-            stackView.leadingAnchor.constraint(equalTo: avatarImageView.trailingAnchor, constant: .defaultSpacing),
-            stackView.topAnchor.constraint(equalTo: topAnchor),
-            stackView.trailingAnchor.constraint(equalTo: trailingAnchor),
-            stackView.bottomAnchor.constraint(equalTo: bottomAnchor)
-        ])
+    func makeUIView(context: Context) -> AvatarImageView {
+        let view = AvatarImageView()
+        view.contentMode = .scaleAspectFill
+        return view
     }
 
-    func applyViewModel() {
-        avatarImageView.setAvatar(viewModel.identityContext.identity.avatarRequest(
-            animates: viewModel.identityContext.appPreferences.animateAvatars == .everywhere))
+    func updateUIView(_ view: AvatarImageView, context: Context) {
+        view.setAvatar(identityContext.identity.avatarRequest(
+            animates: identityContext.appPreferences.animateAvatars == .everywhere))
+    }
 
-        if let displayName = viewModel.identityContext.identity.account?.displayName,
-           !displayName.isEmpty {
-            let mutableDisplayName = NSMutableAttributedString(string: displayName)
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: AvatarImageView, context: Context) -> CGSize? {
+        let dimension = SecondaryNavigationTitleView.avatarDimension
+        return CGSize(width: dimension, height: dimension)
+    }
+}
 
-            if let emojis = viewModel.identityContext.identity.account?.emojis {
-                mutableDisplayName.insert(emojis: emojis,
-                                          view: displayNameLabel,
-                                          identityContext: viewModel.identityContext)
-                mutableDisplayName.resizeAttachments(toLineHeight: displayNameLabel.font.lineHeight)
-            }
+private struct DisplayName: UIViewRepresentable {
+    @ObservedObject var identityContext: IdentityContext
 
-            displayNameLabel.attributedText = mutableDisplayName
-        } else {
-            displayNameLabel.isHidden = true
+    func makeUIView(context: Context) -> AnimatedAttachmentLabel {
+        let label = AnimatedAttachmentLabel()
+        label.textColor = .label
+        label.adjustsFontForContentSizeCategory = true
+        label.numberOfLines = 0
+        return label
+    }
+
+    func updateUIView(_ label: AnimatedAttachmentLabel, context: Context) {
+        guard let account = identityContext.identity.account else {
+            label.attributedText = nil
+            return
         }
 
-        accountLabel.text = viewModel.identityContext.identity.handle
+        label.font = .preferredFont(forTextStyle: .headline, compatibleWith: label.traitCollection)
+        let name = account.displayName.isEmpty ? account.username : account.displayName
+        let text = NSMutableAttributedString(string: name)
+        text.insert(emojis: account.emojis, view: label, identityContext: identityContext)
+        text.resizeAttachments(toLineHeight: label.font.lineHeight)
+        label.attributedText = text
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: AnimatedAttachmentLabel, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite, width > 0 else { return nil }
+
+        return uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
     }
 }

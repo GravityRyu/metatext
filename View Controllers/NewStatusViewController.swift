@@ -397,7 +397,7 @@ private extension NewStatusViewController {
             emojiPickerViewModel.$alertItem.assign(to: \.alertItem, on: viewModel).store(in: &cancellables)
 
             let emojiPickerController =
-                EmojiPickerViewController(viewModel: emojiPickerViewModel) { [weak self] picker, emoji in
+                EmojiPickerViewController(viewModel: emojiPickerViewModel) { [weak self, weak fromView] picker, emoji in
                     guard let textInput = fromView as? UITextInput,
                           let selectedTextRange = textInput.selectedTextRange
                     else { return }
@@ -407,29 +407,60 @@ private extension NewStatusViewController {
                     if (self?.presentedViewController as? UINavigationController)?.viewControllers.first === picker {
                         self?.dismiss(animated: true)
                     }
-                } deletionAction: { _ in
+                } deletionAction: { [weak fromView] _ in
                     (fromView as? UITextInput)?.deleteBackward()
-                } searchPresentationAction: { [weak self] picker, navigation in
+                } searchPresentationAction: { [weak self, weak fromView] picker, navigation in
+                    guard let fromView else { return }
+
                     (fromView as? UITextView)?.inputView = nil
                     (fromView as? UITextField)?.inputView = nil
                     fromView.reloadInputViews()
 
-                    navigation.removeFromParent()
+                    navigation.view.removeFromSuperview()
                     navigation.preferredContentSize = CGSize(width: 100, height: 100)
                     picker.searchBar.becomeFirstResponder()
                     self?.present(navigation, animated: true)
                 }
 
-            let pickerNavigation = UINavigationController(rootViewController: emojiPickerController)
+            let inputView = EmojiPickerInputView(
+                picker: emojiPickerController,
+                keyboardSize: keyboardSize(for: fromView))
 
-            (fromView as? UITextView)?.inputView = pickerNavigation.view
-            (fromView as? UITextField)?.inputView = pickerNavigation.view
+            (fromView as? UITextView)?.inputView = inputView
+            (fromView as? UITextField)?.inputView = inputView
+            fromView.reloadInputViews()
         } else {
             (fromView as? UITextView)?.inputView = nil
             (fromView as? UITextField)?.inputView = nil
+            restoreKeyboard(for: fromView)
+        }
+    }
+
+    func restoreKeyboard(for input: UIView) {
+        guard input.isFirstResponder else { return }
+        guard (input as? UITextInput)?.markedTextRange == nil else {
+            input.reloadInputViews()
+            return
         }
 
-        fromView.reloadInputViews()
+        // Reloading alone can hide the Chinese keyboard's candidate bar.
+        UIView.performWithoutAnimation {
+            if !input.resignFirstResponder() || !input.becomeFirstResponder() {
+                input.reloadInputViews()
+            }
+        }
+    }
+
+    func keyboardSize(for input: UIView) -> CGSize? {
+        guard input.isFirstResponder, let window = view.window,
+              let accessory = input.inputAccessoryView, accessory.window != nil else { return nil }
+
+        // The keyboard guide includes the accessory. Match only the area below it.
+        let keyboard = view.convert(view.keyboardLayoutGuide.layoutFrame, to: window)
+        let height = window.bounds.maxY - keyboard.minY - accessory.bounds.height
+        guard height > window.safeAreaInsets.bottom + .minimumButtonDimension else { return nil }
+
+        return CGSize(width: window.bounds.width, height: height)
     }
 
     func presentAttachmentEditor(attachmentViewModel: AttachmentViewModel, compositionViewModel: CompositionViewModel) {

@@ -65,11 +65,6 @@
 "announcement.insert-emoji" = "Emoji einfügen";
 "api-error.unable-to-fetch-remote-status" = "Es ist ein Fehler aufgetreten. Versuche es später erneut.";
 "apns-default-message" = "Neue Mitteilungen";
-"app-icon.brutalist" = "Brutalist";
-"app-icon.rainbow-brutalist" = "Regenbogen-Brutalist";
-"app-icon.classic" = "Klassisch";
-"app-icon.malow" = "Malow";
-"app-icon.rainbow" = "Regenbogen";
 "add-identity.get-started" = "Jetzt loslegen";
 "add-identity.instance-url" = "Instanz-URL";
 "add-identity.log-in" = "Einloggen";
@@ -200,7 +195,6 @@
 "post" = "Posten";
 "preferences" = "Einstellungen";
 "preferences.app" = "App-Einstellungen";
-"preferences.app-icon" = "App-Icon";
 "preferences.app.color-scheme" = "Erscheinungsbild";
 "preferences.app.color-scheme.dark" = "Dunkel";
 "preferences.app.color-scheme.light" = "Hell";

@@ -65,11 +65,6 @@
 "announcement.insert-emoji" = "Insérer un émoji";
 "api-error.unable-to-fetch-remote-status" = "Impossible de récupérer le status depuis le serveur";
 "apns-default-message" = "Nouvelle notification";
-"app-icon.brutalist" = "Brutaliste";
-"app-icon.rainbow-brutalist" = "Brutaliste arc-en-ciel";
-"app-icon.classic" = "Classique";
-"app-icon.malow" = "Malow";
-"app-icon.rainbow" = "Arc-en-ciel";
 "add-identity.get-started" = "Pour commencer";
 "add-identity.instance-url" = "URL de l'instance";
 "add-identity.log-in" = "Se connecter";
@@ -200,7 +195,6 @@
 "post" = "Publier";
 "preferences" = "Paramètres";
 "preferences.app" = "Paramètres de l'application";
-"preferences.app-icon" = "Icône de l’application";
 "preferences.app.color-scheme" = "Apparence";
 "preferences.app.color-scheme.dark" = "Sombre";
 "preferences.app.color-scheme.light" = "Clair";

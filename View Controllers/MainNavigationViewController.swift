@@ -131,6 +131,12 @@ extension MainNavigationViewController: UITabBarControllerDelegate {
     }
 }
 
+extension MainNavigationViewController: UIAdaptivePresentationControllerDelegate {
+    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        viewModel.presentingSecondaryNavigation = false
+    }
+}
+
 extension MainNavigationViewController: NavigationHandling {
     func handle(navigation: Navigation) {
         switch navigation {
@@ -268,6 +274,27 @@ private extension MainNavigationViewController {
         }
     }
 
+    func secondaryNavigationHeader() -> UIBarButtonItem {
+        let icon = UIImageView(image: UIImage(systemName: "text.bubble.fill"))
+        icon.preferredSymbolConfiguration = .init(textStyle: .headline)
+        icon.tintColor = .label
+
+        let title = UILabel()
+        title.text = NSLocalizedString("metatext", comment: "")
+        title.font = .preferredFont(forTextStyle: .headline)
+        title.adjustsFontForContentSizeCategory = true
+        title.accessibilityTraits.insert(.header)
+
+        let header = UIStackView(arrangedSubviews: [icon, title])
+        header.alignment = .center
+        header.spacing = .defaultSpacing
+        header.isUserInteractionEnabled = false
+
+        let item = UIBarButtonItem(customView: header)
+        item.hidesSharedBackground = true
+        return item
+    }
+
     func presentSecondaryNavigation() {
         if let presentedViewController = presentedViewController {
             if presentedViewController.view.tag == Self.secondaryNavigationViewTag {
@@ -277,19 +304,29 @@ private extension MainNavigationViewController {
             }
         }
 
-        let secondaryNavigationView = SecondaryNavigationView(viewModel: viewModel) { [weak self] in
-            self?.viewIfLoaded?.window
-        }
+        let navigationController = UINavigationController()
+        let secondaryNavigationView = SecondaryNavigationView(
+            viewModel: viewModel,
+            presentationWindow: { [weak self] in self?.viewIfLoaded?.window },
+            push: { [weak navigationController] controller in
+                navigationController?.pushViewController(controller, animated: true)
+            })
         .environmentObject(rootViewModel)
         let hostingController = UIHostingController(rootView: secondaryNavigationView)
 
-        hostingController.navigationItem.leftBarButtonItem = UIBarButtonItem(
+        hostingController.navigationItem.leftBarButtonItem = secondaryNavigationHeader()
+        hostingController.navigationItem.rightBarButtonItem = UIBarButtonItem(
             systemItem: .close,
             primaryAction: UIAction { [weak self] _ in self?.viewModel.presentingSecondaryNavigation = false })
-        hostingController.navigationItem.titleView = SecondaryNavigationTitleView(viewModel: viewModel)
 
-        let navigationController = UINavigationController(rootViewController: hostingController)
+        navigationController.setViewControllers([hostingController], animated: false)
 
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            navigationController.modalPresentationStyle = .formSheet
+            navigationController.preferredContentSize = CGSize(width: 440, height: 640)
+        }
+
+        navigationController.presentationController?.delegate = self
         navigationController.view.tag = Self.secondaryNavigationViewTag
 
         present(navigationController, animated: true)

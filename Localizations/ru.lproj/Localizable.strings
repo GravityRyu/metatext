@@ -65,11 +65,6 @@
 "announcement.insert-emoji" = "Вставить эмодзи";
 "api-error.unable-to-fetch-remote-status" = "Не удалось получить статус";
 "apns-default-message" = "Новое уведомление";
-"app-icon.brutalist" = "Brutalist";
-"app-icon.rainbow-brutalist" = "Rainbow Brutalist";
-"app-icon.classic" = "Классический";
-"app-icon.malow" = "Malow";
-"app-icon.rainbow" = "Радужный";
 "add-identity.get-started" = "Присоединиться";
 "add-identity.instance-url" = "URL узла";
 "add-identity.log-in" = "Войти";
@@ -200,7 +195,6 @@
 "post" = "Пост";
 "preferences" = "Настройки";
 "preferences.app" = "Настройки приложения";
-"preferences.app-icon" = "Значок приложения";
 "preferences.app.color-scheme" = "Appearance";
 "preferences.app.color-scheme.dark" = "Dark";
 "preferences.app.color-scheme.light" = "Light";

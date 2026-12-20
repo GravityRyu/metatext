@@ -65,11 +65,6 @@
 "announcement.insert-emoji" = "加入表情符号";
 "api-error.unable-to-fetch-remote-status" = "无法获取远程状态";
 "apns-default-message" = "新的通知";
-"app-icon.brutalist" = "粗犷";
-"app-icon.rainbow-brutalist" = "粗犷之虹";
-"app-icon.classic" = "经典";
-"app-icon.malow" = "Malow";
-"app-icon.rainbow" = "彩虹";
 "add-identity.get-started" = "开始使用";
 "add-identity.instance-url" = "实例网址";
 "add-identity.log-in" = "登录";
@@ -200,7 +195,6 @@
 "post" = "帖子";
 "preferences" = "偏好设置";
 "preferences.app" = "应用偏好设置";
-"preferences.app-icon" = "应用图标";
 "preferences.app.color-scheme" = "外观";
 "preferences.app.color-scheme.dark" = "暗色";
 "preferences.app.color-scheme.light" = "亮色";

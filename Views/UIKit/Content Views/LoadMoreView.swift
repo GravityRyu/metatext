@@ -105,9 +105,13 @@ private extension LoadMoreView {
         let margins = layoutMarginsGuide
         let minimumHeight = heightAnchor.constraint(greaterThanOrEqualToConstant: .minimumButtonDimension * 2)
         minimumHeight.priority = .justBelowMax
+        // Prefer a compact gap while allowing the text to grow at larger Dynamic Type sizes.
+        let preferredHeight = heightAnchor.constraint(equalToConstant: minimumHeight.constant)
+        preferredHeight.priority = .defaultLow
 
         NSLayoutConstraint.activate([
             minimumHeight,
+            preferredHeight,
             leadingArrowImageView.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
             leadingArrowImageView.topAnchor.constraint(greaterThanOrEqualTo: margins.topAnchor),
             leadingArrowImageView.bottomAnchor.constraint(lessThanOrEqualTo: margins.bottomAnchor),

@@ -65,11 +65,6 @@
 "announcement.insert-emoji" = "Insertar emoji";
 "api-error.unable-to-fetch-remote-status" = "No es pot obtenir l'estat remot";
 "apns-default-message" = "Nova notificació";
-"app-icon.brutalist" = "Brutalista";
-"app-icon.rainbow-brutalist" = "Arc de Sant Martí Brutalista";
-"app-icon.classic" = "Clàssic";
-"app-icon.malow" = "Malva";
-"app-icon.rainbow" = "Arc de Sant Martí";
 "add-identity.get-started" = "Començar";
 "add-identity.instance-url" = "Adreça URL de l‘instància";
 "add-identity.log-in" = "Iniciar Sessió";
@@ -200,7 +195,6 @@
 "post" = "Publicació";
 "preferences" = "Preferències";
 "preferences.app" = "Preferències de l'App";
-"preferences.app-icon" = "Icona de la App";
 "preferences.app.color-scheme" = "Aparença";
 "preferences.app.color-scheme.dark" = "Fosc";
 "preferences.app.color-scheme.light" = "Clar";

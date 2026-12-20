@@ -65,11 +65,6 @@
 "announcement.insert-emoji" = "絵文字を追加";
 "api-error.unable-to-fetch-remote-status" = "リモートステータスを取得できません";
 "apns-default-message" = "新しい通知";
-"app-icon.brutalist" = "ブルータリスト";
-"app-icon.rainbow-brutalist" = "虹色ブルータリスト";
-"app-icon.classic" = "クラシック";
-"app-icon.malow" = "マロウ";
-"app-icon.rainbow" = "虹色";
 "add-identity.get-started" = "始めよう";
 "add-identity.instance-url" = "インスタンスURL";
 "add-identity.log-in" = "ログイン";
@@ -200,7 +195,6 @@
 "post" = "投稿";
 "preferences" = "環境設定";
 "preferences.app" = "アプリ環境設定";
-"preferences.app-icon" = "アプリアイコン";
 "preferences.app.color-scheme" = "外観モード";
 "preferences.app.color-scheme.dark" = "ダーク";
 "preferences.app.color-scheme.light" = "ライト";

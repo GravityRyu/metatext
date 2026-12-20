@@ -65,11 +65,6 @@
 "announcement.insert-emoji" = "Inserir emoji";
 "api-error.unable-to-fetch-remote-status" = "Unable to fetch remote status";
 "apns-default-message" = "Nova notificação";
-"app-icon.brutalist" = "Brutalista";
-"app-icon.rainbow-brutalist" = "Brutalista Arco-íris";
-"app-icon.classic" = "Clássico";
-"app-icon.malow" = "Malow";
-"app-icon.rainbow" = "Arco-íris";
 "add-identity.get-started" = "Introdução";
 "add-identity.instance-url" = "URL da Instância";
 "add-identity.log-in" = "Efetuar sessão";
@@ -200,7 +195,6 @@
 "post" = "Post";
 "preferences" = "Preferências";
 "preferences.app" = "Preferências do App";
-"preferences.app-icon" = "Ícone do App";
 "preferences.app.color-scheme" = "Aparência";
 "preferences.app.color-scheme.dark" = "Escuro";
 "preferences.app.color-scheme.light" = "Claro";

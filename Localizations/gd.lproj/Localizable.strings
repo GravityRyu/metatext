@@ -65,11 +65,6 @@
 "announcement.insert-emoji" = "Cuir a-steach Emoji";
 "api-error.unable-to-fetch-remote-status" = "Cha b’ urrainn dhuinn am post cèin fhaighinn";
 "apns-default-message" = "Brath ùr";
-"app-icon.brutalist" = "Brùidealach";
-"app-icon.rainbow-brutalist" = "Bogha-froise brùidealach";
-"app-icon.classic" = "Clasaigeach";
-"app-icon.malow" = "Malow";
-"app-icon.rainbow" = "Bogha-froise";
 "add-identity.get-started" = "Dèan toiseach-tòiseachaidh";
 "add-identity.instance-url" = "URL an ionstans";
 "add-identity.log-in" = "Clàraich a-steach";
@@ -200,7 +195,6 @@
 "post" = "Postaich";
 "preferences" = "Roghainnean";
 "preferences.app" = "Roghainnean na h-aplacaide";
-"preferences.app-icon" = "Ìomhaigheag na h-aplacaide";
 "preferences.app.color-scheme" = "Coltas";
 "preferences.app.color-scheme.dark" = "Dorcha";
 "preferences.app.color-scheme.light" = "Soilleir";

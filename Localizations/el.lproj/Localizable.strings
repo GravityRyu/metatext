@@ -65,11 +65,6 @@
 "announcement.insert-emoji" = "Εισαγωγή emoji";
 "api-error.unable-to-fetch-remote-status" = "Δεν είναι δυνατή η λήψη της απομακρυσμένης κατάστασης";
 "apns-default-message" = "Νέα ειδοποίηση";
-"app-icon.brutalist" = "Brutalist";
-"app-icon.rainbow-brutalist" = "Brutalist ουράνιο τόξο";
-"app-icon.classic" = "Κλασικό";
-"app-icon.malow" = "Malow";
-"app-icon.rainbow" = "Ουράνιο τόξο";
 "add-identity.get-started" = "Ξεκίνα";
 "add-identity.instance-url" = "Διεύθυνση URL διακομιστή";
 "add-identity.log-in" = "Σύνδεση";
@@ -200,7 +195,6 @@
 "post" = "Δημοσίευση";
 "preferences" = "Προτιμήσεις";
 "preferences.app" = "Προτιμήσεις Εφαρμογής";
-"preferences.app-icon" = "Εικονίδιο Εφαρμογής";
 "preferences.app.color-scheme" = "Εμφάνιση";
 "preferences.app.color-scheme.dark" = "Σκουρόχρωμο";
 "preferences.app.color-scheme.light" = "Ανοιχτόχρωμο";

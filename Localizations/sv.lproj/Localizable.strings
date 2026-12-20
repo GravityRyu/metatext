@@ -65,11 +65,6 @@
 "announcement.insert-emoji" = "Lägg till emoji";
 "api-error.unable-to-fetch-remote-status" = "Det gick inte att hämta fjärrstatus";
 "apns-default-message" = "Ny avisering";
-"app-icon.brutalist" = "Brutalist";
-"app-icon.rainbow-brutalist" = "Brutalist (Regnbåge)";
-"app-icon.classic" = "Klassiskt";
-"app-icon.malow" = "Malow";
-"app-icon.rainbow" = "Regnbåge";
 "add-identity.get-started" = "Kom igång";
 "add-identity.instance-url" = "Instansens URL";
 "add-identity.log-in" = "Logga in";
@@ -200,7 +195,6 @@
 "post" = "Publicera";
 "preferences" = "Inställningar";
 "preferences.app" = "Appinställningar";
-"preferences.app-icon" = "Appikon";
 "preferences.app.color-scheme" = "Utseende";
 "preferences.app.color-scheme.dark" = "Mörk";
 "preferences.app.color-scheme.light" = "Ljus";

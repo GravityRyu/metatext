@@ -4,7 +4,44 @@ import Combine
 import UIKit
 import ViewModels
 
+final class EmojiPickerInputView: UIInputView {
+    private let navigation: UINavigationController
+    private let keyboardSize: CGSize?
+
+    init(picker: EmojiPickerViewController, keyboardSize: CGSize?) {
+        navigation = UINavigationController(rootViewController: picker)
+        self.keyboardSize = keyboardSize
+
+        super.init(frame: CGRect(origin: .zero, size: keyboardSize ?? .zero), inputViewStyle: .keyboard)
+
+        allowsSelfSizing = keyboardSize != nil
+        autoresizingMask = keyboardSize == nil ? [.flexibleWidth, .flexibleHeight] : .flexibleWidth
+        navigation.view.frame = bounds
+        navigation.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        addSubview(navigation.view)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func systemLayoutSizeFitting(_ targetSize: CGSize) -> CGSize {
+        guard let keyboardSize, targetSize.width == keyboardSize.width || targetSize.width <= 0 else {
+            return super.systemLayoutSizeFitting(targetSize)
+        }
+
+        return keyboardSize
+    }
+}
+
 final class EmojiPickerViewController: UICollectionViewController {
+    private final class SearchTitleView: UIView {
+        override var intrinsicContentSize: CGSize {
+            CGSize(width: UIView.layoutFittingExpandedSize.width, height: .minimumButtonDimension)
+        }
+    }
+
     let searchBar = UISearchBar()
 
     private let viewModel: EmojiPickerViewModel
@@ -83,6 +120,10 @@ final class EmojiPickerViewController: UICollectionViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
 
+        // Keep the search field in the same navigation bar row as the action buttons.
+        let titleView = SearchTitleView()
+        titleView.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        titleView.addSubview(searchBar)
         searchBar.translatesAutoresizingMaskIntoConstraints = false
         searchBar.searchBarStyle = .minimal
         searchBar.placeholder = NSLocalizedString("emoji.search", comment: "")
@@ -92,9 +133,9 @@ final class EmojiPickerViewController: UICollectionViewController {
                 self?.collectionView.setContentOffset(.zero, animated: false)
             },
             for: .editingChanged)
-        navigationItem.titleView = searchBar
+        navigationItem.titleView = titleView
 
-        searchBar.addSubview(presentSearchButton)
+        titleView.addSubview(presentSearchButton)
         presentSearchButton.translatesAutoresizingMaskIntoConstraints = false
         presentSearchButton.accessibilityLabel = NSLocalizedString("emoji.search", comment: "")
         presentSearchButton.addAction(UIAction { [weak self] _ in self?.presentSearch() }, for: .touchUpInside)
@@ -132,10 +173,13 @@ final class EmojiPickerViewController: UICollectionViewController {
         collectionView.shouldGroupAccessibilityChildren = true
 
         NSLayoutConstraint.activate([
-            presentSearchButton.leadingAnchor.constraint(equalTo: searchBar.leadingAnchor),
-            presentSearchButton.topAnchor.constraint(equalTo: searchBar.topAnchor),
-            presentSearchButton.trailingAnchor.constraint(equalTo: searchBar.trailingAnchor),
-            presentSearchButton.bottomAnchor.constraint(equalTo: searchBar.bottomAnchor)
+            searchBar.leadingAnchor.constraint(equalTo: titleView.leadingAnchor),
+            searchBar.trailingAnchor.constraint(equalTo: titleView.trailingAnchor),
+            searchBar.centerYAnchor.constraint(equalTo: titleView.centerYAnchor),
+            presentSearchButton.leadingAnchor.constraint(equalTo: titleView.leadingAnchor),
+            presentSearchButton.topAnchor.constraint(equalTo: titleView.topAnchor),
+            presentSearchButton.trailingAnchor.constraint(equalTo: titleView.trailingAnchor),
+            presentSearchButton.bottomAnchor.constraint(equalTo: titleView.bottomAnchor)
         ])
 
         viewModel.$emoji

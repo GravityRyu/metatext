@@ -65,11 +65,6 @@
 "announcement.insert-emoji" = "Vložit emoji";
 "api-error.unable-to-fetch-remote-status" = "Nelze načíst vzdálený status";
 "apns-default-message" = "Nové oznámení";
-"app-icon.brutalist" = "Brutalist";
-"app-icon.rainbow-brutalist" = "Rainbow Brutalist";
-"app-icon.classic" = "Klasická";
-"app-icon.malow" = "Sladká";
-"app-icon.rainbow" = "Rainbow";
 "add-identity.get-started" = "Začít";
 "add-identity.instance-url" = "Instance URL";
 "add-identity.log-in" = "Přihlásit se";
@@ -200,7 +195,6 @@
 "post" = "Příspěvek";
 "preferences" = "Nastavení";
 "preferences.app" = "Nastavení aplikace";
-"preferences.app-icon" = "Ikona aplikace";
 "preferences.app.color-scheme" = "Vzhled";
 "preferences.app.color-scheme.dark" = "Tmavý";
 "preferences.app.color-scheme.light" = "Světlý";

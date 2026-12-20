@@ -65,11 +65,6 @@
 "announcement.insert-emoji" = "加入表情符號";
 "api-error.unable-to-fetch-remote-status" = "無法獲取遠端狀態";
 "apns-default-message" = "新通知";
-"app-icon.brutalist" = "粗獷";
-"app-icon.rainbow-brutalist" = "彩色粗獷";
-"app-icon.classic" = "經典";
-"app-icon.malow" = "Malow";
-"app-icon.rainbow" = "彩色";
 "add-identity.get-started" = "開始使用";
 "add-identity.instance-url" = "伺服器網址";
 "add-identity.log-in" = "登入";
@@ -200,7 +195,6 @@
 "post" = "投稿";
 "preferences" = "偏好設定";
 "preferences.app" = "程式偏好設定";
-"preferences.app-icon" = "應用程式圖示";
 "preferences.app.color-scheme" = "外觀";
 "preferences.app.color-scheme.dark" = "深色";
 "preferences.app.color-scheme.light" = "淺色";

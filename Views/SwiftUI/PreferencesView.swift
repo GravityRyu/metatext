@@ -109,26 +109,6 @@ private extension PreferencesView {
 
     var appearanceControls: some View {
         Section("preferences.app") {
-            if UIApplication.shared.supportsAlternateIcons {
-                NavigationLink(destination: AppIconPreferencesView(viewModel: viewModel)) {
-                    HStack {
-                        Text("preferences.app-icon")
-                        Spacer()
-                        if let appIcon = AppIcon.current {
-                            if let image = appIcon.image {
-                                image
-                                    .resizable()
-                                    .frame(
-                                        width: UIFont.preferredFont(forTextStyle: .body).lineHeight,
-                                        height: UIFont.preferredFont(forTextStyle: .body).lineHeight)
-                                    .cornerRadius(.defaultCornerRadius / 2)
-                            }
-                            Text(appIcon.nameLocalizedStringKey)
-                                .foregroundColor(.secondary)
-                        }
-                    }
-                }
-            }
             Picker("preferences.app.color-scheme", selection: $identityContext.appPreferences.colorScheme) {
                 ForEach(AppPreferences.ColorScheme.allCases) { option in
                     Text(option.localizedStringKey).tag(option)

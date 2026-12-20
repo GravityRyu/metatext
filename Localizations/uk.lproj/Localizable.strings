@@ -65,11 +65,6 @@
 "announcement.insert-emoji" = "Вставити емодзі";
 "api-error.unable-to-fetch-remote-status" = "Не вдалося отримати віддалений статус";
 "apns-default-message" = "Нове сповіщення";
-"app-icon.brutalist" = "Brutalist";
-"app-icon.rainbow-brutalist" = "Rainbow Brutalist";
-"app-icon.classic" = "Класичний";
-"app-icon.malow" = "Malow";
-"app-icon.rainbow" = "Багатобарвний";
 "add-identity.get-started" = "Розпочати";
 "add-identity.instance-url" = "URL екземпляра";
 "add-identity.log-in" = "Увійти";
@@ -200,7 +195,6 @@
 "post" = "Допис";
 "preferences" = "Налаштування";
 "preferences.app" = "Налаштування додатку";
-"preferences.app-icon" = "Значок додатку";
 "preferences.app.color-scheme" = "Зовнішній вигляд";
 "preferences.app.color-scheme.dark" = "Темний";
 "preferences.app.color-scheme.light" = "Світлий";

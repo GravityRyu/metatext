@@ -65,11 +65,6 @@
 "announcement.insert-emoji" = "Txertatu emojia";
 "api-error.unable-to-fetch-remote-status" = "Ezin izan da zerbitzari horretako egoera atzitu";
 "apns-default-message" = "Jakinarazpen berria";
-"app-icon.brutalist" = "Brutalista";
-"app-icon.rainbow-brutalist" = "Ostadar brutalista";
-"app-icon.classic" = "Klasikoa";
-"app-icon.malow" = "Malow";
-"app-icon.rainbow" = "Ostadarra";
 "add-identity.get-started" = "Hasi erabiltzen";
 "add-identity.instance-url" = "Instantziaren URLa";
 "add-identity.log-in" = "Hasi saioa";
@@ -200,7 +195,6 @@
 "post" = "Bidali";
 "preferences" = "Hobespenak";
 "preferences.app" = "Aplikazioaren hobespenak";
-"preferences.app-icon" = "Aplikazioaren ikonoa";
 "preferences.app.color-scheme" = "Itxura";
 "preferences.app.color-scheme.dark" = "Iluna";
 "preferences.app.color-scheme.light" = "Argia";
