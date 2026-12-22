@@ -52,7 +52,8 @@ private extension SecondaryNavigationView {
     var identity: Identity { viewModel.identityContext.identity }
     var hasTimelines: Bool { identity.authenticated && !identity.pending }
 
-    @ViewBuilder var profile: some View {
+    @ViewBuilder
+    var profile: some View {
         let title = SecondaryNavigationTitleView(identityContext: viewModel.identityContext)
             .padding(.vertical, .compactSpacing)
 
@@ -66,8 +67,10 @@ private extension SecondaryNavigationView {
                 }
             }
             .accessibilityLabel(Text("secondary-navigation.my-profile"))
-            .accessibilityValue(Text(verbatim: [account.displayName, identity.handle]
-                .filter { !$0.isEmpty }.joined(separator: ", ")))
+            .accessibilityValue(
+                Text(verbatim: [account.displayName, identity.handle]
+                    .filter { !$0.isEmpty }
+                    .joined(separator: ", ")))
         } else {
             title
         }
@@ -95,7 +98,8 @@ private extension SecondaryNavigationView {
             .accessibilityHidden(true)
     }
 
-    @ViewBuilder var timelineRows: some View {
+    @ViewBuilder
+    var timelineRows: some View {
         if let count = identity.account?.followRequestCount, count > 0 {
             Button {
                 viewModel.navigateToFollowerRequests()
@@ -109,8 +113,9 @@ private extension SecondaryNavigationView {
                 }
             }
         }
-        NavigationLink(destination: ListsView(viewModel: .init(identityContext: viewModel.identityContext))
-                        .environmentObject(rootViewModel)) {
+        NavigationLink(
+            destination: ListsView(viewModel: .init(identityContext: viewModel.identityContext))
+                .environmentObject(rootViewModel)) {
             Label("secondary-navigation.lists", systemImage: "scroll")
                 .labelStyle(AccountLabelStyle())
         }
@@ -128,7 +133,8 @@ private extension SecondaryNavigationView {
         }
     }
 
-    @ViewBuilder var shortcuts: some View {
+    @ViewBuilder
+    var shortcuts: some View {
         if identity.instance != nil {
             Button {
                 if let window = presentationWindow() {
@@ -208,6 +214,7 @@ private struct ShortcutRow: Layout {
 
         let step = (bounds.width + .defaultSpacing) / CGFloat(subviews.count)
         let cell = ProposedViewSize(width: step - .defaultSpacing, height: bounds.height)
+
         for (index, subview) in subviews.enumerated() {
             subview.place(at: CGPoint(x: bounds.minX + CGFloat(index) * step, y: bounds.minY), proposal: cell)
         }

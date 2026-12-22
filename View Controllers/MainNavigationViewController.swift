@@ -292,6 +292,7 @@ private extension MainNavigationViewController {
 
         let item = UIBarButtonItem(customView: header)
         item.hidesSharedBackground = true
+
         return item
     }
 
@@ -311,7 +312,7 @@ private extension MainNavigationViewController {
             push: { [weak navigationController] controller in
                 navigationController?.pushViewController(controller, animated: true)
             })
-        .environmentObject(rootViewModel)
+            .environmentObject(rootViewModel)
         let hostingController = UIHostingController(rootView: secondaryNavigationView)
 
         hostingController.navigationItem.leftBarButtonItem = secondaryNavigationHeader()

@@ -438,6 +438,7 @@ private extension NewStatusViewController {
 
     func restoreKeyboard(for input: UIView) {
         guard input.isFirstResponder else { return }
+
         guard (input as? UITextInput)?.markedTextRange == nil else {
             input.reloadInputViews()
             return
@@ -453,11 +454,13 @@ private extension NewStatusViewController {
 
     func keyboardSize(for input: UIView) -> CGSize? {
         guard input.isFirstResponder, let window = view.window,
-              let accessory = input.inputAccessoryView, accessory.window != nil else { return nil }
+              let accessory = input.inputAccessoryView, accessory.window != nil
+        else { return nil }
 
         // The keyboard guide includes the accessory. Match only the area below it.
         let keyboard = view.convert(view.keyboardLayoutGuide.layoutFrame, to: window)
         let height = window.bounds.maxY - keyboard.minY - accessory.bounds.height
+
         guard height > window.safeAreaInsets.bottom + .minimumButtonDimension else { return nil }
 
         return CGSize(width: window.bounds.width, height: height)

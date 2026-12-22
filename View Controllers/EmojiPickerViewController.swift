@@ -16,6 +16,7 @@ final class EmojiPickerInputView: UIInputView {
 
         allowsSelfSizing = keyboardSize != nil
         autoresizingMask = keyboardSize == nil ? [.flexibleWidth, .flexibleHeight] : .flexibleWidth
+
         navigation.view.frame = bounds
         navigation.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         addSubview(navigation.view)
@@ -123,6 +124,7 @@ final class EmojiPickerViewController: UICollectionViewController {
         // Keep the search field in the same navigation bar row as the action buttons.
         let titleView = SearchTitleView()
         titleView.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
         titleView.addSubview(searchBar)
         searchBar.translatesAutoresizingMaskIntoConstraints = false
         searchBar.searchBarStyle = .minimal

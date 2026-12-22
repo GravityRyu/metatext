@@ -40,6 +40,7 @@ private struct ProfileAvatar: UIViewRepresentable {
     func makeUIView(context: Context) -> AvatarImageView {
         let view = AvatarImageView()
         view.contentMode = .scaleAspectFill
+
         return view
     }
 
@@ -50,6 +51,7 @@ private struct ProfileAvatar: UIViewRepresentable {
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: AvatarImageView, context: Context) -> CGSize? {
         let dimension = SecondaryNavigationTitleView.avatarDimension
+
         return CGSize(width: dimension, height: dimension)
     }
 }
@@ -62,6 +64,7 @@ private struct DisplayName: UIViewRepresentable {
         label.textColor = .label
         label.adjustsFontForContentSizeCategory = true
         label.numberOfLines = 0
+
         return label
     }
 
@@ -72,6 +75,7 @@ private struct DisplayName: UIViewRepresentable {
         }
 
         label.font = .preferredFont(forTextStyle: .headline, compatibleWith: label.traitCollection)
+
         let name = account.displayName.isEmpty ? account.username : account.displayName
         let text = NSMutableAttributedString(string: name)
         text.insert(emojis: account.emojis, view: label, identityContext: identityContext)
