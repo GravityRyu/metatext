@@ -177,20 +177,28 @@ private struct ShortcutLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         VStack(spacing: .compactSpacing) {
             configuration.icon.font(.body)
-            configuration.title.font(.caption)
+            configuration.title
+                .font(.caption)
+                .multilineTextAlignment(.center)
+                .lineLimit(nil)
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .frame(maxHeight: .infinity)
     }
 }
 
 private struct ShortcutButtonStyle: ButtonStyle {
+    // Match the corners of grouped form sections on iOS 27.
+    private let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .padding(.horizontal, .defaultSpacing)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, minHeight: 58)
             .foregroundStyle(Color.blue)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
-            .contentShape(Capsule())
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: shape)
+            .contentShape(shape)
             .opacity(configuration.isPressed ? 0.5 : 1)
     }
 }
